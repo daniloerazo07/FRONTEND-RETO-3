@@ -47,10 +47,6 @@ npm run build    # Compilación optimizada de producción en dist/violetta-front
 - **`@for ... track`** en listados e imágenes con `loading="lazy"`.
 - Configuración de producción con reemplazo automático de variables de entorno (`environment.prod.ts`) y *bundle budgets* en `angular.json`.
 
-## Despliegue en la nube (Vercel / Netlify)
+## Despliegue en Render
 
-1. Configura la URL del backend en `src/environments/environment.prod.ts` (`apiBaseUrl`).
-2. En el backend (Render), agrega el dominio HTTPS de tu frontend en la variable `CORS_ORIGINS`.
-3. Despliega el frontend en **Vercel** (usa `vercel.json` incluido para el fallback SPA) o **Netlify** (usa `public/_redirects` incluido):
-   - **Build command:** `npm run build`
-   - **Output directory:** `dist/violetta-frontend/browser`
+El repositorio incluye `render.yaml` para publicar esta SPA como sitio estático en Render. Conecta `daniloerazo07/FRONTEND-RETO-3` en la rama `main`; Render ejecuta `npm ci && npm run build` y publica `dist/violetta-frontend/browser`. El archivo también configura el fallback de rutas Angular. La URL de producción de la API se configura en `src/environments/environment.prod.ts`; agrega el dominio HTTPS del sitio a `CORS_ORIGINS` del backend.

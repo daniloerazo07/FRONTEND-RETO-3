@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://violetta-floristeria-api.onrender.com/api/v1'
+  apiBaseUrl: 'https://violetta-rda3-api.onrender.com/api/v1'
 };
