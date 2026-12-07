@@ -262,6 +262,7 @@ export interface Vendor {
   correo: string | null;
   direccion: string | null;
   estado: 'A' | 'I';
+  antiguedadDesde?: string | null;
   proveedorComponenteList: { componenteId: string; estado: string }[];
 }
 

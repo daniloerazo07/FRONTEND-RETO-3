@@ -4,18 +4,15 @@ export const cardNumberValidator: ValidatorFn = (control: AbstractControl): Vali
   const digits = String(control.value ?? '').replace(/\s+/g, '');
   if (!/^\d{13,19}$/.test(digits)) return { cardNumber: true };
 
-  let sum = 0;
-  let double = false;
-  for (let index = digits.length - 1; index >= 0; index -= 1) {
-    let digit = Number(digits[index]);
-    if (double) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    double = !double;
+  let ascending = 1;
+  let descending = 1;
+  for (let index = 1; index < digits.length; index += 1) {
+    const difference = Number(digits[index]) - Number(digits[index - 1]);
+    ascending = difference === 1 ? ascending + 1 : 1;
+    descending = difference === -1 ? descending + 1 : 1;
+    if (ascending >= 6 || descending >= 6) return { cardSequence: true };
   }
-  return sum % 10 === 0 ? null : { cardNumber: true };
+  return null;
 };
 
 export const cardExpiryValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {

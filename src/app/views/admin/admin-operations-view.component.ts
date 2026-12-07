@@ -32,11 +32,39 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
         </div>
       </div>
 
-      @for (v of vendors; track v.id) {
+      <div class="card mb-3 shadow-sm">
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-7">
+              <label class="form-label small" for="vendor-search">Buscar proveedor por nombre</label>
+              <input id="vendor-search" class="form-control form-control-sm" [(ngModel)]="vendorSearch"
+                placeholder="Escribe la razón social">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small" for="vendor-age-filter">Antigüedad</label>
+              <select id="vendor-age-filter" class="form-select form-select-sm" [(ngModel)]="vendorAgeFilter">
+                <option value="TODOS">Todas las antigüedades</option>
+                <option value="MAS_TRES">Más de 3 años</option>
+                <option value="UNO_TRES">De 1 a 3 años</option>
+                <option value="MENOS_UNO">Menos de 1 año</option>
+                <option value="SIN_COMPRAS">Sin compras registradas</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-text">La antigüedad se calcula desde la primera compra registrada.</div>
+        </div>
+      </div>
+
+      @if (!filteredVendors().length) {
+        <div class="alert alert-light border">No hay proveedores que coincidan con estos filtros.</div>
+      }
+
+      @for (v of filteredVendors(); track v.id) {
         <div class="card mb-2 shadow-sm">
           <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
               <strong>{{ v.razonSocial }} · {{ v.id }} ({{ v.estado === 'A' ? 'Activo' : 'Inactivo' }})</strong>
+              <div class="small text-muted">{{ vendorTenureLabel(v) }}</div>
               @if (isAdmin && v.estado === 'A') {
                 <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="deactivateVendor.emit(v.id)">
                   Dar de baja
@@ -110,16 +138,16 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
               <label class="form-label small" for="pur-qty">Cantidad</label>
               <input id="pur-qty" type="number" [min]="purchaseQuantityMin()" [step]="purchaseQuantityStep()"
                 class="form-control form-control-sm" [(ngModel)]="purchaseLine.cantidad">
-              <div class="form-text">{{ purchaseQuantityHelp() }}</div>
-              @if (purchaseLine.componenteId && !purchaseQuantityValid()) {
-                <div class="small text-danger">{{ purchaseQuantityError() }}</div>
-              }
             </div>
             <div class="col-md-3">
               <label class="form-label small" for="pur-price">Costo unitario (USD)</label>
               <input id="pur-price" type="number" min="0" step="0.01" class="form-control form-control-sm" [(ngModel)]="purchaseLine.precioUnitario">
             </div>
           </div>
+          <div class="form-text mb-1">{{ purchaseQuantityHelp() }}</div>
+          @if (purchaseLine.componenteId && !purchaseQuantityValid()) {
+            <div class="small text-danger mb-2">{{ purchaseQuantityError() }}</div>
+          }
 
           <button type="button" class="btn btn-sm btn-leaf"
             [disabled]="busy || !newPurchase.proveedorId || !purchaseLine.componenteId || !purchaseQuantityValid()"
@@ -236,6 +264,8 @@ export class AdminOperationsViewComponent {
   newPurchase = { proveedorId: '', fecha: todayIso(), numeroDocumento: '' };
   purchaseLine = { componenteId: '', loteId: '', cantidad: 1, precioUnitario: 1 };
   vendorCompDraft: Record<string, Set<string>> = {};
+  vendorSearch = '';
+  vendorAgeFilter = 'TODOS';
 
   money = formatMoney;
   date = formatDateTime;
@@ -251,6 +281,34 @@ export class AdminOperationsViewComponent {
 
   formatLots(list: { id: string }[]): string {
     return list.map(l => l.id).join(', ');
+  }
+
+  filteredVendors(): Vendor[] {
+    const query = this.vendorSearch.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+    return this.vendors.filter(vendor => {
+      const name = vendor.razonSocial.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+      if (query && !name.includes(query)) return false;
+      if (this.vendorAgeFilter === 'TODOS') return true;
+      const years = this.vendorAgeYears(vendor);
+      if (this.vendorAgeFilter === 'SIN_COMPRAS') return years === null;
+      if (years === null) return false;
+      if (this.vendorAgeFilter === 'MAS_TRES') return years >= 3;
+      if (this.vendorAgeFilter === 'UNO_TRES') return years >= 1 && years < 3;
+      return years < 1;
+    });
+  }
+
+  vendorTenureLabel(vendor: Vendor): string {
+    return vendor.antiguedadDesde
+      ? `Proveedor desde ${this.calendar(vendor.antiguedadDesde)}`
+      : 'Sin compras registradas';
+  }
+
+  private vendorAgeYears(vendor: Vendor): number | null {
+    if (!vendor.antiguedadDesde) return null;
+    const start = new Date(vendor.antiguedadDesde);
+    if (Number.isNaN(start.getTime())) return null;
+    return Math.max(0, (Date.now() - start.getTime()) / (365.2425 * 24 * 60 * 60 * 1000));
   }
 
   allowedVendorComponents(): ComponentStock[] {
@@ -283,8 +341,8 @@ export class AdminOperationsViewComponent {
     const component = this.selectedPurchaseComponent();
     if (!component) return 'Selecciona un insumo para ver cómo se cuenta.';
     return component.unidad === 'METRO'
-      ? `Ingresa cuántos ${this.unitLabel(component.unidad)} recibiste; admite decimales.`
-      : `Ingresa cuántos ${this.unitLabel(component.unidad)} recibiste; debe ser un número entero.`;
+      ? 'Metros: permite decimales.'
+      : `${this.unitLabel(component.unidad)}: ingresa un número entero.`;
   }
 
   purchaseQuantityValid(): boolean {

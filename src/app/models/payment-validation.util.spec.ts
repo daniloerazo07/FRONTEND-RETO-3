@@ -2,9 +2,11 @@ import { FormControl } from '@angular/forms';
 import { cardExpiryValidator, cardNumberValidator } from './payment-validation.util';
 
 describe('validadores del pago de demostración', () => {
-  it('acepta un número con checksum Luhn y rechaza uno incorrecto', () => {
+  it('acepta números ficticios, incluidos ceros, y rechaza secuencias consecutivas', () => {
     expect(cardNumberValidator(new FormControl('4242 4242 4242 4242'))).toBeNull();
-    expect(cardNumberValidator(new FormControl('4242 4242 4242 4241'))).toEqual({ cardNumber: true });
+    expect(cardNumberValidator(new FormControl('0000 0000 0000 0000'))).toBeNull();
+    expect(cardNumberValidator(new FormControl('1234567890123'))).toEqual({ cardSequence: true });
+    expect(cardNumberValidator(new FormControl('4242'))).toEqual({ cardNumber: true });
   });
 
   it('acepta una expiración vigente MM/AA y rechaza fechas incorrectas o vencidas', () => {

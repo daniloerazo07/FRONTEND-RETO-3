@@ -48,18 +48,15 @@ import { formatMoney } from '../../models/format.util';
         @if (showCreate) {
           <div class="card-body">
             <div class="row g-2 mb-3">
-              <div class="col-md-3">
-                <label class="form-label small" for="new-prd-id">Código</label>
-                <input id="new-prd-id" class="form-control form-control-sm" [(ngModel)]="newProd.id" maxlength="10" placeholder="PRD010">
-              </div>
-              <div class="col-md-5">
+              <div class="col-md-6">
                 <label class="form-label small" for="new-prd-name">Nombre</label>
                 <input id="new-prd-name" class="form-control form-control-sm" [(ngModel)]="newProd.nombre" maxlength="100">
               </div>
-              <div class="col-md-4">
+              <div class="col-md-6">
                 <label class="form-label small" for="new-prd-img">Imagen (URL o ruta)</label>
                 <input id="new-prd-img" class="form-control form-control-sm" [(ngModel)]="newProd.imagen" maxlength="500">
               </div>
+              <div class="col-12 small text-muted">El código del arreglo se asigna automáticamente al guardarlo.</div>
               <div class="col-12">
                 <label class="form-label small" for="new-prd-desc">Descripción</label>
                 <input id="new-prd-desc" class="form-control form-control-sm" [(ngModel)]="newProd.descripcion" maxlength="500">
@@ -124,7 +121,7 @@ import { formatMoney } from '../../models/format.util';
             </div>
 
             <button type="button" class="btn btn-leaf btn-sm"
-              [disabled]="busy || newProd.id.trim().length < 1 || newProd.nombre.trim().length < 2 || !recipeIsValid(newRecipe)"
+              [disabled]="busy || newProd.nombre.trim().length < 2 || !recipeIsValid(newRecipe)"
               (click)="submitCreate()">
               Guardar arreglo
             </button>
@@ -267,7 +264,7 @@ export class AdminProductsViewComponent {
   showCreate = false;
   newOccasion = { nombre: '', detalle: '' };
   openId = '';
-  newProd = { id: '', nombre: '', descripcion: '', imagen: '', estado: 'A' };
+  newProd = { nombre: '', descripcion: '', imagen: '', estado: 'A' };
   newCategories = new Set<string>();
   newRecipe: RecipeLine[] = [{ componenteId: '', cantidad: 1 }];
 
@@ -377,10 +374,9 @@ export class AdminProductsViewComponent {
   }
 
   submitCreate(): void {
-    if (!this.recipeIsValid(this.newRecipe) || this.newProd.id.trim().length < 1 || this.newProd.nombre.trim().length < 2) return;
+    if (!this.recipeIsValid(this.newRecipe) || this.newProd.nombre.trim().length < 2) return;
     this.createProduct.emit({
       ...this.newProd,
-      id: this.newProd.id.trim().toUpperCase(),
       categorias: [...this.newCategories],
       receta: this.newRecipe.map(r => ({ componenteId: r.componenteId, cantidad: Number(r.cantidad) }))
     });

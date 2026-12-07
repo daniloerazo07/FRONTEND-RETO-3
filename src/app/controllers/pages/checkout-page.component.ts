@@ -115,19 +115,22 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                   <div class="row g-3">
                     <div class="col-md-6">
                       <label class="form-label" for="chk-fecha">Fecha de entrega</label>
-                      <input id="chk-fecha" type="date" class="form-control" formControlName="fechaProgramada" [min]="minDate">
+                      <input id="chk-fecha" type="date" class="form-control" [class.is-invalid]="fieldInvalid('fechaProgramada')"
+                        formControlName="fechaProgramada" [min]="minDate">
+                      @if (fieldInvalid('fechaProgramada')) { <div class="invalid-feedback d-block">{{ fieldError('fechaProgramada') }}</div> }
                     </div>
                     <div class="col-md-6">
                       <label class="form-label" for="chk-franja">Horario</label>
-                      <select id="chk-franja" class="form-select" formControlName="franja">
+                      <select id="chk-franja" class="form-select" [class.is-invalid]="fieldInvalid('franja')" formControlName="franja">
                         @for (slot of slots(); track slot) {
                           <option [value]="slot">{{ slotLabel(slot) }}</option>
                         }
                       </select>
+                      @if (fieldInvalid('franja')) { <div class="invalid-feedback d-block">{{ fieldError('franja') }}</div> }
                     </div>
                     <div class="col-12">
                       <label class="form-label" for="chk-dir">Dirección guardada</label>
-                      <select id="chk-dir" class="form-select" formControlName="direccionId">
+                      <select id="chk-dir" class="form-select" [class.is-invalid]="fieldInvalid('direccionId')" formControlName="direccionId">
                         <option value="">Selecciona una dirección</option>
                         @for (addr of addresses(); track addr.id) {
                           <option [value]="addr.id">
@@ -135,14 +138,19 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                           </option>
                         }
                       </select>
+                      @if (fieldInvalid('direccionId')) { <div class="invalid-feedback d-block">{{ fieldError('direccionId') }}</div> }
                     </div>
                     <div class="col-md-7">
                       <label class="form-label" for="chk-dest">Destinatario</label>
-                      <input id="chk-dest" class="form-control" formControlName="nombreDestinatario" maxlength="100">
+                      <input id="chk-dest" class="form-control" [class.is-invalid]="fieldInvalid('nombreDestinatario')"
+                        formControlName="nombreDestinatario" maxlength="100">
+                      @if (fieldInvalid('nombreDestinatario')) { <div class="invalid-feedback d-block">{{ fieldError('nombreDestinatario') }}</div> }
                     </div>
                     <div class="col-md-5">
                       <label class="form-label" for="chk-tel">Teléfono del destinatario</label>
-                      <input id="chk-tel" type="tel" class="form-control" formControlName="telefonoDestinatario" maxlength="15">
+                      <input id="chk-tel" type="tel" class="form-control" [class.is-invalid]="fieldInvalid('telefonoDestinatario')"
+                        formControlName="telefonoDestinatario" maxlength="15">
+                      @if (fieldInvalid('telefonoDestinatario')) { <div class="invalid-feedback d-block">{{ fieldError('telefonoDestinatario') }}</div> }
                     </div>
                     <div class="col-12">
                       <label class="form-label" for="chk-obs">Observaciones (opcional)</label>
@@ -176,33 +184,29 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                   <div class="row g-3 mb-3">
                     <div class="col-12">
                       <label class="form-label" for="card-number">Número de tarjeta</label>
-                      <input id="card-number" class="form-control" type="text" inputmode="numeric" autocomplete="off" maxlength="23"
-                        placeholder="4242 4242 4242 4242" formControlName="cardNumber">
-                      @if (checkoutForm.controls.cardNumber.touched && checkoutForm.controls.cardNumber.invalid) {
-                        <small class="text-danger">Ingresa un número ficticio válido de 13 a 19 dígitos.</small>
-                      }
+                      <input id="card-number" class="form-control" [class.is-invalid]="fieldInvalid('cardNumber')"
+                        type="text" inputmode="numeric" autocomplete="off" maxlength="23"
+                        placeholder="0000 0000 0000 0000" formControlName="cardNumber">
+                      @if (fieldInvalid('cardNumber')) { <div class="invalid-feedback d-block">{{ fieldError('cardNumber') }}</div> }
                     </div>
                     <div class="col-md-6">
                       <label class="form-label" for="card-holder">Titular</label>
-                      <input id="card-holder" class="form-control" type="text" autocomplete="off" maxlength="80" formControlName="cardHolder">
-                      @if (checkoutForm.controls.cardHolder.touched && checkoutForm.controls.cardHolder.invalid) {
-                        <small class="text-danger">Ingresa el nombre del titular.</small>
-                      }
+                      <input id="card-holder" class="form-control" [class.is-invalid]="fieldInvalid('cardHolder')"
+                        type="text" autocomplete="off" maxlength="80" formControlName="cardHolder">
+                      @if (fieldInvalid('cardHolder')) { <div class="invalid-feedback d-block">{{ fieldError('cardHolder') }}</div> }
                     </div>
                     <div class="col-md-3">
                       <label class="form-label" for="card-expiry">Expiración MM/AA</label>
-                      <input id="card-expiry" class="form-control" type="text" inputmode="numeric" autocomplete="off" maxlength="5"
-                        placeholder="12/30" formControlName="cardExpiry">
-                      @if (checkoutForm.controls.cardExpiry.touched && checkoutForm.controls.cardExpiry.invalid) {
-                        <small class="text-danger">Usa un mes vigente en formato MM/AA.</small>
-                      }
+                      <input id="card-expiry" class="form-control" [class.is-invalid]="fieldInvalid('cardExpiry')"
+                        type="text" inputmode="numeric" autocomplete="off" maxlength="5"
+                        placeholder="12/30" formControlName="cardExpiry" (input)="formatCardExpiry($event)">
+                      @if (fieldInvalid('cardExpiry')) { <div class="invalid-feedback d-block">{{ fieldError('cardExpiry') }}</div> }
                     </div>
                     <div class="col-md-3">
                       <label class="form-label" for="card-cvv">CVV ficticio</label>
-                      <input id="card-cvv" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="4" formControlName="cardCvv">
-                      @if (checkoutForm.controls.cardCvv.touched && checkoutForm.controls.cardCvv.invalid) {
-                        <small class="text-danger">Usa 3 o 4 dígitos de demostración.</small>
-                      }
+                      <input id="card-cvv" class="form-control" [class.is-invalid]="fieldInvalid('cardCvv')"
+                        type="password" inputmode="numeric" autocomplete="off" maxlength="4" formControlName="cardCvv">
+                      @if (fieldInvalid('cardCvv')) { <div class="invalid-feedback d-block">{{ fieldError('cardCvv') }}</div> }
                     </div>
                   </div>
                   <p class="small text-muted mt-3 mb-3">El pago es simulado; el servidor no procesa ni almacena datos de tarjeta.</p>
@@ -272,7 +276,7 @@ export class CheckoutPageComponent implements OnInit {
     franja: ['MANANA', Validators.required],
     direccionId: ['', Validators.required],
     nombreDestinatario: ['', [Validators.required, Validators.maxLength(100)]],
-    telefonoDestinatario: ['', [Validators.required, Validators.maxLength(15)]],
+    telefonoDestinatario: ['', [Validators.required, Validators.minLength(7), Validators.maxLength(15), Validators.pattern(/^\+?\d{7,14}$/)]],
     observacion: ['', Validators.maxLength(500)],
     cardNumber: ['', [Validators.required, cardNumberValidator]],
     cardHolder: ['', [Validators.required, Validators.maxLength(80), Validators.pattern(/^[\p{L} .'-]+$/u)]],
@@ -305,6 +309,47 @@ export class CheckoutPageComponent implements OnInit {
 
   slotLabel(slot: string): string {
     return ({ MANANA: 'Mañana', TARDE: 'Tarde', NOCHE: 'Noche' } as Record<string, string>)[slot] ?? slot;
+  }
+
+  fieldInvalid(name: string): boolean {
+    const control = this.checkoutForm.get(name);
+    return !!control && control.invalid && control.touched;
+  }
+
+  fieldError(name: string): string {
+    const control = this.checkoutForm.get(name);
+    if (!control || control.valid) return '';
+    if (control.hasError('required')) {
+      const messages: Record<string, string> = {
+        fechaProgramada: 'Selecciona la fecha de entrega.', franja: 'Selecciona un horario.',
+        direccionId: 'Selecciona una dirección guardada.', nombreDestinatario: 'Ingresa el nombre del destinatario.',
+        telefonoDestinatario: 'Ingresa el teléfono del destinatario.', cardNumber: 'Ingresa un número ficticio de 13 a 19 dígitos.',
+        cardHolder: 'Ingresa el nombre del titular.', cardExpiry: 'Ingresa la expiración en formato MM/AA.',
+        cardCvv: 'Ingresa el CVV ficticio.'
+      };
+      return messages[name] ?? 'Completa este campo.';
+    }
+    if (name === 'telefonoDestinatario') return 'Usa un teléfono de 7 a 15 dígitos, con + opcional al inicio.';
+    if (name === 'nombreDestinatario') return 'El nombre del destinatario no puede superar 100 caracteres.';
+    if (name === 'cardNumber') {
+      return control.hasError('cardSequence')
+        ? 'No uses números consecutivos; puedes usar datos de demostración como 0000 0000 0000 0000.'
+        : 'Usa entre 13 y 19 dígitos para la tarjeta ficticia.';
+    }
+    if (name === 'cardHolder') return 'Usa solo letras, espacios, punto, apóstrofe o guion.';
+    if (name === 'cardExpiry') return 'Usa una fecha vigente en formato MM/AA.';
+    if (name === 'cardCvv') return 'Usa 3 o 4 dígitos ficticios.';
+    return 'Revisa este campo.';
+  }
+
+  formatCardExpiry(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/\D/g, '').slice(0, 4);
+    const formatted = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+    input.value = formatted;
+    if (this.checkoutForm.controls.cardExpiry.value !== formatted) {
+      this.checkoutForm.controls.cardExpiry.setValue(formatted);
+    }
   }
 
   toggleNewAddress(): void {
@@ -346,7 +391,7 @@ export class CheckoutPageComponent implements OnInit {
   async submitOrder(): Promise<void> {
     if (this.checkoutForm.invalid) {
       this.checkoutForm.markAllAsTouched();
-      this.errorMessage.set('Revisa los datos de entrega y los campos de tarjeta ficticia.');
+      this.errorMessage.set('Corrige los campos marcados en rojo para continuar.');
       return;
     }
     this.submitting.set(true);
