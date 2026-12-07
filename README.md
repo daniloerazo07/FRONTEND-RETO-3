@@ -1,42 +1,56 @@
-# Violetta Floristería · Frontend
+# Violetta Floristería · Frontend Angular (RDA 3)
 
-Tienda académica de arreglos florales. El cliente consulta el catálogo, gestiona su carrito y sus direcciones y sigue el estado de sus pedidos. La cuenta administradora accede al catálogo, pedidos, inventario y usuarios desde **Administración**.
+Aplicación web SPA desarrollada con **Angular 19**, **Bootstrap 5** y **TypeScript estricto**, conectada a la API REST de **Violetta Floristería** mediante `HttpClient`, autenticación **JWT** y arquitectura **MVC**.
 
-- [Tienda en GitHub Pages](https://estebansimbana.github.io/PROYECTO_FINAL/)
-- [Repositorio del backend](https://github.com/EstebanSimbana/VIOLETTA_BACKEND)
-- [Estado de la API en Render](https://violetta-floristeria-api.onrender.com/api/v1/salud)
+## Arquitectura MVC en el Frontend
 
-## Ejecutar en local
-
-1. Ejecuta el backend con las instrucciones de su README. Su puerto local es `5050`.
-2. Desde la raíz del frontend, abre `index.html` con Live Server en el puerto `5500`. También puedes servir esta carpeta con `python -m http.server 5500` y abrir [localhost:5500](http://localhost:5500/).
-3. Para editar los estilos, instala las dependencias con `npm ci` y ejecuta `npm run dev`. `npm run build` regenera `assets/css/styles.css`.
-
-## MVC en el frontend
-
-| Capa | Archivos | Responsabilidad |
+| Capa | Ubicación | Responsabilidad |
 |---|---|---|
-| Modelo | `js/models/` | Solicitudes HTTP con Fetch, sesión, carrito y acceso a recursos. |
-| Vista | `index.html`, `js/views/`, `assets/css/` | HTML semántico, formularios y estados de carga, error y confirmación. |
-| Controlador | `js/controllers/`, `js/app.js` | Eventos, navegación, foco y coordinación entre modelos y vistas. |
+| **Modelo** (`models/`) | `src/app/models/` | Interfaces de dominio (`domain.model.ts`), utilidades (`format.util.ts`) y servicios de acceso a API y estado con Signals (`ApiService`, `AuthService`, `CatalogService`, `CartService`, `CustomerService`, `AdminService`). |
+| **Vista** (`views/`) | `src/app/views/` | Componentes presentacionales (`OnPush`, `@Input`, `@Output`) sin lógica de negocio ni llamadas HTTP directas (`NavbarViewComponent`, `FooterViewComponent`, `ProductCardViewComponent`, `CartDrawerViewComponent`, `OrderCardViewComponent` y vistas del panel admin). |
+| **Controlador** (`controllers/`) | `src/app/controllers/` | Páginas inteligentes (`StorefrontPageComponent`, `LoginPageComponent`, `CheckoutPageComponent`, `AccountPageComponent`, `AdminPageComponent`), formularios reactivos (`ReactiveFormsModule`), `authGuard`, `roleGuard` y `authInterceptor`. |
 
-Los formularios tienen etiquetas y mensajes de validación. La interfaz incluye enlace de salto, controles nativos, navegación por teclado, diálogos y regiones de estado.
+## Seguridad implementada (OWASP Top 10)
 
-## Despliegue y conexión
+1. **A01 – Broken Access Control:** Rutas privadas protegidas con `authGuard` y `roleGuard(['CLI'])` / `roleGuard(['EMP', 'ADM'])` más validación estricta en el backend por JWT y roles.
+2. **A02 – Cryptographic Failures:** Autenticación basada en tokens **JWT** firmados (`HS256`), expiración verificada en cliente y servidor, envío por cabecera `Authorization: Bearer <token>` mediante `authInterceptor` y cierre de sesión con revocación en backend.
+3. **A03 – Injection / XSS:** Sanitización automática de Angular en plantillas, prohibición de HTML sin escapar, validación de URLs de imagen (`safeImageUrl`) y validadores estrictos en `ReactiveForms` alineados con `express-validator` en la API.
 
-GitHub Pages publica los archivos estáticos de la rama `main`. La etiqueta `violetta-api` de `index.html` indica el origen de Render. `js/models/api.js` usa el prefijo `/api/v1` y el backend permite el origen `https://estebansimbana.github.io`. Las cuentas, carritos y pedidos se guardan en PostgreSQL a través del backend.
+## Rutas de la aplicación
 
-## Demostración desde el lote hasta el domicilio
+| Ruta | Acceso | Descripción |
+|---|---|---|
+| `/` | Público | Tienda, héroe, ocasiones dinámicas, catálogo filtrable por ocasión y búsqueda. |
+| `/login` | Público | Inicio de sesión y registro de cliente con validación reactiva y JWT. |
+| `/checkout` | `CLI` | Finalización de pedido, libreta de direcciones, dedicatorias, `Idempotency-Key` y pago simulado. |
+| `/mi-cuenta` | `CLI` | CRUD completo de direcciones e historial paginado de pedidos (confirmación de entrega, cancelación y factura). |
+| `/admin` | `EMP` / `ADM` | Lazy-loaded. Resumen, arreglos y recetas, pedidos y producción, inventario/Kardex/lotes, proveedores, compras, entregas, facturas, usuarios/roles, ciudades y consulta MER de las 22 tablas. |
 
-1. Entra como administrador. En **Compras y recepción → Registrar recepción**, selecciona el proveedor y el componente, indica la cantidad y registra el lote. La fecha de vencimiento se calcula a partir de la especie y la fecha de ingreso.
-2. En **Arreglos → Crear arreglo**, registra el precio, las ocasiones y la receta. Abre la colección para consultar su disponibilidad.
-3. Entra como cliente. Agrega el arreglo al carrito, pulsa **Finalizar compra** y selecciona una dirección guardada o **Agregar dirección**. Escoge la provincia, su ciudad, el destinatario y el horario. **Pagar** confirma el pago simulado y muestra el número de pedido.
-4. En **Administración → Pedidos y producción**, abre ese número y pulsa **Marcar en preparación**. **Ver orden de producción** muestra la receta reservada y los lotes consumidos. El comprobante queda disponible desde el pedido. Luego pulsa **Marcar listo para entrega** y **Marcar enviado**.
-5. En la cuenta cliente, abre **Mis pedidos → Actualizar pedidos**, elige el pedido enviado y pulsa **Confirmar que recibí mi pedido**. El historial muestra **Entregado** y la fecha efectiva.
-6. En **Kardex** se pueden consultar las salidas, su motivo y su pedido asociado. En **Direcciones y ciudades** se puede agregar un destino y seleccionarlo enseguida en la tienda.
+## Scripts y ejecución local
 
-La restauración de sesión usa una cookie HTTP-only y consulta al servidor al recargar. El frontend solicita el catálogo, los filtros, los destinos, las opciones y las relaciones por API. El backend conserva el carrito, los pedidos y los datos de la simulación en PostgreSQL.
+Requiere **Node.js 22+** y el backend ejecutándose en `http://localhost:5050` (configurado en `src/environments/environment.ts`).
 
-[Mapa de las 22 tablas y sus pantallas](https://github.com/EstebanSimbana/VIOLETTA_BACKEND#correspondencia-entre-tablas-y-secciones) · [Reglas de inventario y permisos](https://github.com/EstebanSimbana/VIOLETTA_BACKEND#inventario-y-permisos-de-edición)
+```bash
+npm ci
+npm start        # Inicia servidor de desarrollo en http://localhost:4200
+npm run lint     # Análisis estático con ESLint + angular-eslint
+npm test         # Pruebas unitarias con Jest (jest-preset-angular)
+npm run build    # Compilación optimizada de producción en dist/violetta-frontend
+```
 
-`AUDITORIA.md` documenta la evaluación de la primera versión de la tienda.
+> Nota en Windows PowerShell: si la política de ejecución bloquea `npm.ps1`, utiliza `npm.cmd` (por ejemplo, `npm.cmd start`, `npm.cmd test`, `npm.cmd run lint`).
+
+## Optimización aplicada
+
+- **Lazy loading** de todas las rutas mediante `loadComponent`.
+- **`ChangeDetectionStrategy.OnPush`** en vistas presentacionales y manejo de estado reactivo con **Angular Signals**.
+- **`@for ... track`** en listados e imágenes con `loading="lazy"`.
+- Configuración de producción con reemplazo automático de variables de entorno (`environment.prod.ts`) y *bundle budgets* en `angular.json`.
+
+## Despliegue en la nube (Vercel / Netlify)
+
+1. Configura la URL del backend en `src/environments/environment.prod.ts` (`apiBaseUrl`).
+2. En el backend (Render), agrega el dominio HTTPS de tu frontend en la variable `CORS_ORIGINS`.
+3. Despliega el frontend en **Vercel** (usa `vercel.json` incluido para el fallback SPA) o **Netlify** (usa `public/_redirects` incluido):
+   - **Build command:** `npm run build`
+   - **Output directory:** `dist/violetta-frontend/browser`

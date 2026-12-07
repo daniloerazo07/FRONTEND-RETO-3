@@ -1,0 +1,201 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiService } from './api.service';
+import {
+  AdminSummary,
+  ComponentStock,
+  InventoryMovement,
+  Invoice,
+  Lot,
+  Order,
+  OrderDelivery,
+  PagedResponse,
+  Product,
+  ProductionOrder,
+  Purchase,
+  RecipeLine,
+  Role,
+  RoleCode,
+  StockAlerts,
+  StockReservation,
+  TableMetadata,
+  TableSection,
+  User,
+  Vendor
+} from './domain.model';
+
+@Injectable({ providedIn: 'root' })
+export class AdminService {
+  private readonly api = inject(ApiService);
+
+  getSummary(): Promise<AdminSummary> {
+    return this.api.get<{ data: AdminSummary }>('/admin/resumen').then(res => res.data);
+  }
+
+  getAdminProducts(): Promise<Product[]> {
+    return this.api.allPages<Product>('/admin/productos');
+  }
+
+  createProduct(body: Record<string, unknown>): Promise<Product> {
+    return this.api.post<{ data: Product }>('/productos', body).then(res => res.data);
+  }
+
+  updateProduct(id: string, body: Record<string, unknown>): Promise<Product> {
+    return this.api.put<{ data: Product }>(`/productos/${encodeURIComponent(id)}`, body).then(res => res.data);
+  }
+
+  updateRecipe(id: string, receta: RecipeLine[]): Promise<Product> {
+    return this.api.put<{ data: Product }>(`/productos/${encodeURIComponent(id)}/receta`, { receta }).then(res => res.data);
+  }
+
+  deactivateProduct(id: string): Promise<void> {
+    return this.api.delete<void>(`/productos/${encodeURIComponent(id)}`);
+  }
+
+  listOrders(page = 1, limit = 12): Promise<PagedResponse<Order>> {
+    return this.api.get<PagedResponse<Order>>(`/pedidos?limit=${limit}&page=${page}`);
+  }
+
+  getProductionOrder(id: string): Promise<ProductionOrder> {
+    return this.api.get<{ data: ProductionOrder }>(`/pedidos/${encodeURIComponent(id)}/produccion`).then(res => res.data);
+  }
+
+  advanceOrderState(id: string, body: { estado: string; efectivoRecibido?: boolean }): Promise<Order> {
+    return this.api.patch<{ data: Order }>(`/pedidos/${encodeURIComponent(id)}/estado`, body).then(res => res.data);
+  }
+
+  confirmPayment(orderId: string, paymentId: number): Promise<Order> {
+    return this.api.patch<{ data: Order }>(`/pedidos/${encodeURIComponent(orderId)}/pagos/${paymentId}/confirmar`, {}).then(res => res.data);
+  }
+
+  rejectPayment(orderId: string, paymentId: number, motivo: string): Promise<Order> {
+    return this.api.patch<{ data: Order }>(`/pedidos/${encodeURIComponent(orderId)}/pagos/${paymentId}/rechazar`, { motivo }).then(res => res.data);
+  }
+
+  emitInvoice(orderId: string, body: { identificacion: string; nombreRazonSocial: string; direccion: string }): Promise<Invoice> {
+    return this.api.post<{ data: Invoice }>(`/pedidos/${encodeURIComponent(orderId)}/factura`, body).then(res => res.data);
+  }
+
+  getComponents(): Promise<ComponentStock[]> {
+    return this.api.get<{ data: ComponentStock[] }>('/componentes').then(res => res.data);
+  }
+
+  createComponent(body: Record<string, unknown>): Promise<ComponentStock> {
+    return this.api.post<{ data: ComponentStock }>('/componentes', body).then(res => res.data);
+  }
+
+  updateComponent(id: string, body: Record<string, unknown>): Promise<ComponentStock> {
+    return this.api.put<{ data: ComponentStock }>(`/componentes/${encodeURIComponent(id)}`, body).then(res => res.data);
+  }
+
+  processExpirations(): Promise<unknown> {
+    return this.api.post('/inventario/caducidades', {});
+  }
+
+  getLots(): Promise<Lot[]> {
+    return this.api.allPages<Lot>('/inventario/lotes');
+  }
+
+  getMovements(): Promise<InventoryMovement[]> {
+    return this.api.allPages<InventoryMovement>('/inventario/movimientos');
+  }
+
+  getReservations(): Promise<StockReservation[]> {
+    return this.api.allPages<StockReservation>('/inventario/reservas');
+  }
+
+  getStockAlerts(): Promise<StockAlerts> {
+    return this.api.get<{ data: StockAlerts }>('/inventario/alertas').then(res => res.data);
+  }
+
+  noteLot(id: string, observacion: string): Promise<unknown> {
+    return this.api.patch(`/inventario/lotes/${encodeURIComponent(id)}/observacion`, { observacion });
+  }
+
+  noteMovement(id: number, observacion: string): Promise<unknown> {
+    return this.api.patch(`/inventario/movimientos/${id}/observacion`, { observacion });
+  }
+
+  adjustInventory(body: { loteId: string; tipo: string; cantidad: number; motivo: string }): Promise<unknown> {
+    return this.api.post('/inventario/ajustes', body);
+  }
+
+  getVendors(): Promise<Vendor[]> {
+    return this.api.get<{ data: Vendor[] }>('/proveedores').then(res => res.data);
+  }
+
+  createVendor(body: Record<string, unknown>): Promise<Vendor> {
+    return this.api.post<{ data: Vendor }>('/proveedores', body).then(res => res.data);
+  }
+
+  updateVendor(id: string, body: Record<string, unknown>): Promise<Vendor> {
+    return this.api.put<{ data: Vendor }>(`/proveedores/${encodeURIComponent(id)}`, body).then(res => res.data);
+  }
+
+  updateVendorComponents(id: string, componentes: string[]): Promise<unknown> {
+    return this.api.put(`/proveedores/${encodeURIComponent(id)}/componentes`, { componentes });
+  }
+
+  deactivateVendor(id: string): Promise<void> {
+    return this.api.delete<void>(`/proveedores/${encodeURIComponent(id)}`);
+  }
+
+  listPurchases(page = 1, limit = 12): Promise<PagedResponse<Purchase>> {
+    return this.api.get<PagedResponse<Purchase>>(`/compras?limit=${limit}&page=${page}`);
+  }
+
+  createPurchase(body: Record<string, unknown>): Promise<Purchase> {
+    return this.api.post<{ data: Purchase }>('/compras', body).then(res => res.data);
+  }
+
+  revisePurchase(id: string, body: Record<string, unknown>): Promise<Purchase> {
+    return this.api.patch<{ data: Purchase }>(`/compras/${encodeURIComponent(id)}`, body).then(res => res.data);
+  }
+
+  listDeliveries(page = 1, limit = 12): Promise<PagedResponse<OrderDelivery>> {
+    return this.api.get<PagedResponse<OrderDelivery>>(`/entregas?limit=${limit}&page=${page}`);
+  }
+
+  listInvoices(page = 1, limit = 12): Promise<PagedResponse<Invoice>> {
+    return this.api.get<PagedResponse<Invoice>>(`/facturas?limit=${limit}&page=${page}`);
+  }
+
+  annulInvoice(id: string): Promise<Invoice> {
+    return this.api.patch<{ data: Invoice }>(`/facturas/${encodeURIComponent(id)}/anular`, {}).then(res => res.data);
+  }
+
+  listUsers(page = 1, limit = 12): Promise<PagedResponse<User>> {
+    return this.api.get<PagedResponse<User>>(`/admin/usuarios?limit=${limit}&page=${page}`);
+  }
+
+  listRoles(): Promise<Role[]> {
+    return this.api.get<{ data: Role[] }>('/admin/roles').then(res => res.data);
+  }
+
+  createUser(body: Record<string, unknown>): Promise<User> {
+    return this.api.post<{ data: User }>('/admin/usuarios', body).then(res => res.data);
+  }
+
+  updateUserRoles(id: string, roles: RoleCode[]): Promise<User> {
+    return this.api.put<{ data: User }>(`/admin/usuarios/${encodeURIComponent(id)}/roles`, { roles }).then(res => res.data);
+  }
+
+  updateUserState(id: string, estado: string): Promise<User> {
+    return this.api.patch<{ data: User }>(`/admin/usuarios/${encodeURIComponent(id)}/estado`, { estado }).then(res => res.data);
+  }
+
+  createCity(provincia: string, ciudad: string): Promise<unknown> {
+    return this.api.post('/admin/ciudades', { provincia, ciudad });
+  }
+
+  listTables(): Promise<TableSection[]> {
+    return this.api.get<{ data: TableSection[] }>('/admin/tablas').then(res => res.data);
+  }
+
+  getTableMeta(table: string): Promise<TableMetadata> {
+    return this.api.get<{ data: TableMetadata }>(`/admin/tablas/${encodeURIComponent(table)}/meta`).then(res => res.data);
+  }
+
+  listTableRows(table: string, query: string): Promise<PagedResponse<Record<string, unknown>>> {
+    return this.api.get<PagedResponse<Record<string, unknown>>>(`/admin/tablas/${encodeURIComponent(table)}?${query}`);
+  }
+}

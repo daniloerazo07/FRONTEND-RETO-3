@@ -1,0 +1,40 @@
+<a class="visually-hidden-focusable position-fixed top-0 start-0 m-2 btn btn-dark z-3" href="#contenido">
+  Saltar al contenido
+</a>
+
+<app-navbar-view
+  [user]="auth.user()"
+  [cartCount]="cart.itemCount()"
+  [canShop]="auth.canShop()"
+  [isOperator]="auth.isOperator()"
+  (openCart)="cart.openDrawer()"
+  (logout)="onLogout()"
+/>
+
+@if (auth.sessionNotice()) {
+  <div class="container mt-3">
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+      {{ auth.sessionNotice() }}
+      <button type="button" class="btn-close" aria-label="Cerrar" (click)="auth.clearNotice()"></button>
+    </div>
+  </div>
+}
+
+<main id="contenido">
+  <router-outlet />
+</main>
+
+<app-cart-drawer-view
+  [cart]="cart.cart()"
+  [open]="cart.drawerOpen()"
+  [busy]="cart.busy()"
+  [canShop]="auth.canShop()"
+  [feedback]="cart.feedback()"
+  (closeDrawer)="cart.closeDrawer()"
+  (changeQuantity)="onChangeQuantity($event)"
+  (removeItem)="onRemoveItem($event)"
+  (clearCart)="onClearCart()"
+  (goToCheckout)="onGoToCheckout()"
+/>
+
+<app-footer-view />

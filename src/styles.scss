@@ -1,0 +1,105 @@
+:root {
+  --violetta-50: #f6f0f7;
+  --violetta-200: #dec9e2;
+  --violetta-500: #8d5a94;
+  --violetta-700: #67406d;
+  --violetta-900: #3e2843;
+  --leaf-50: #f3f7f1;
+  --leaf-200: #cbdcc7;
+  --leaf-700: #416347;
+  --leaf-900: #243b2a;
+  --stone-50: #fafaf9;
+  --bs-primary: #67406d;
+  --bs-primary-rgb: 103, 64, 109;
+  --bs-secondary: #243b2a;
+  --bs-secondary-rgb: 36, 59, 42;
+  --bs-body-bg: #fafaf9;
+  --bs-body-color: #243b2a;
+}
+
+body {
+  background-color: var(--stone-50);
+  color: var(--leaf-900);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.6;
+}
+
+h1, h2, h3, .font-display {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--violetta-700);
+  outline-offset: 3px;
+}
+
+.bg-violetta-soft {
+  background-color: var(--violetta-50);
+}
+
+.bg-leaf-dark {
+  background-color: var(--leaf-900);
+  color: #fff;
+}
+
+.text-violetta {
+  color: var(--violetta-700);
+}
+
+.btn-violetta {
+  --bs-btn-bg: var(--violetta-500);
+  --bs-btn-border-color: var(--violetta-500);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-bg: var(--violetta-700);
+  --bs-btn-hover-border-color: var(--violetta-700);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--violetta-900);
+  --bs-btn-active-border-color: var(--violetta-900);
+  font-weight: 700;
+}
+
+.btn-leaf {
+  --bs-btn-bg: var(--leaf-900);
+  --bs-btn-border-color: var(--leaf-900);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #122116;
+  --bs-btn-hover-border-color: #122116;
+  --bs-btn-hover-color: #fff;
+  font-weight: 700;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50% 50% 0.35rem 50%;
+  background: var(--violetta-500);
+  color: #fff;
+  font-weight: 700;
+  transform: rotate(-6deg);
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--violetta-700);
+}
+
+.card-product {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  border-color: rgba(36, 59, 42, 0.12);
+}
+
+.card-product:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0.75rem 1.75rem rgba(36, 59, 42, 0.1);
+}
+
+.product-img-cover {
+  height: 230px;
+  width: 100%;
+  object-fit: cover;
+}

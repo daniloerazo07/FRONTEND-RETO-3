@@ -1,0 +1,301 @@
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  ComponentStock,
+  Invoice,
+  OrderDelivery,
+  Purchase,
+  Vendor
+} from '../../models/domain.model';
+import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../../models/format.util';
+
+@Component({
+  selector: 'app-admin-operations-view',
+  standalone: true,
+  imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (section === 'proveedores') {
+      <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white"><strong>Nuevo proveedor</strong></div>
+        <div class="card-body">
+          <div class="row g-2">
+            <div class="col-md-3"><input class="form-control form-control-sm" [(ngModel)]="newVendor.id" placeholder="RUC (13 dígitos)" maxlength="13"></div>
+            <div class="col-md-4"><input class="form-control form-control-sm" [(ngModel)]="newVendor.razonSocial" placeholder="Razón social" maxlength="150"></div>
+            <div class="col-md-3"><input class="form-control form-control-sm" [(ngModel)]="newVendor.contacto" placeholder="Contacto" maxlength="100"></div>
+            <div class="col-md-2"><input class="form-control form-control-sm" [(ngModel)]="newVendor.telefono" placeholder="Teléfono" maxlength="15"></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-leaf mt-2" [disabled]="busy || !newVendor.id || !newVendor.razonSocial"
+            (click)="emitCreateVendor()">
+            Crear proveedor
+          </button>
+        </div>
+      </div>
+
+      @for (v of vendors; track v.id) {
+        <div class="card mb-2 shadow-sm">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+              <strong>{{ v.razonSocial }} · {{ v.id }} ({{ v.estado === 'A' ? 'Activo' : 'Inactivo' }})</strong>
+              @if (isAdmin && v.estado === 'A') {
+                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="deactivateVendor.emit(v.id)">
+                  Dar de baja
+                </button>
+              }
+            </div>
+            @if (v.estado === 'A') {
+              <div class="d-flex flex-wrap gap-3 mb-2">
+                @for (comp of activeComponents; track comp.id) {
+                  <label class="form-check-label small">
+                    <input
+                      type="checkbox"
+                      class="form-check-input me-1"
+                      [checked]="hasVendorComp(v, comp.id)"
+                      (change)="toggleVendorComp(v, comp.id)"
+                    >
+                    {{ comp.nombre }}
+                  </label>
+                }
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy"
+                (click)="saveVendorComponents.emit({ id: v.id, componentes: getVendorComps(v) })">
+                Guardar insumos asociados
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @if (section === 'compras') {
+      <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white"><strong>Registrar recepción / compra</strong></div>
+        <div class="card-body">
+          <div class="row g-2 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small" for="pur-vendor">Proveedor</label>
+              <select id="pur-vendor" class="form-select form-select-sm" [(ngModel)]="newPurchase.proveedorId">
+                <option value="">Selecciona proveedor</option>
+                @for (v of activeVendors; track v.id) {
+                  <option [value]="v.id">{{ v.razonSocial }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small" for="pur-date">Fecha</label>
+              <input id="pur-date" type="date" class="form-control form-control-sm" [(ngModel)]="newPurchase.fecha" [max]="maxDate">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small" for="pur-doc">Documento (opcional)</label>
+              <input id="pur-doc" class="form-control form-control-sm" [(ngModel)]="newPurchase.numeroDocumento" maxlength="30">
+            </div>
+          </div>
+
+          <div class="row g-2 align-items-end mb-2">
+            <div class="col-md-4">
+              <label class="form-label small" for="pur-comp">Componente</label>
+              <select id="pur-comp" class="form-select form-select-sm" [(ngModel)]="purchaseLine.componenteId">
+                <option value="">Selecciona</option>
+                @for (c of allowedVendorComponents(); track c.id) {
+                  <option [value]="c.id">{{ c.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small" for="pur-lot">Código de lote (opcional)</label>
+              <input id="pur-lot" class="form-control form-control-sm" [(ngModel)]="purchaseLine.loteId" maxlength="20">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small" for="pur-qty">Cantidad</label>
+              <input id="pur-qty" type="number" min="0.01" step="0.01" class="form-control form-control-sm" [(ngModel)]="purchaseLine.cantidad">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small" for="pur-price">Costo unitario (USD)</label>
+              <input id="pur-price" type="number" min="0" step="0.01" class="form-control form-control-sm" [(ngModel)]="purchaseLine.precioUnitario">
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-sm btn-leaf"
+            [disabled]="busy || !newPurchase.proveedorId || !purchaseLine.componenteId"
+            (click)="submitPurchase()">
+            Registrar compra
+          </button>
+        </div>
+      </div>
+
+      @for (p of purchases; track p.id) {
+        <div class="card mb-2 shadow-sm">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong>{{ p.id }} · {{ p.proveedor.razonSocial }} · {{ calendar(p.fecha) }}</strong>
+              <span class="badge" [class.text-bg-success]="p.estado === 'REGISTRADA'" [class.text-bg-danger]="p.estado === 'ANULADA'">
+                {{ p.estado }}
+              </span>
+            </div>
+            <table class="table table-sm table-bordered mb-2">
+              <thead><tr><th>Componente</th><th>Cantidad</th><th>Costo</th><th>Lotes</th></tr></thead>
+              <tbody>
+                @for (d of p.detalleCompraList; track d.componenteId) {
+                  <tr>
+                    <td>{{ d.componente.nombre }}</td>
+                    <td>{{ d.cantidad }}</td>
+                    <td>{{ money(d.precioUnitario) }}</td>
+                    <td>{{ formatLots(d.loteList) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (p.estado === 'REGISTRADA') {
+              <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy"
+                (click)="revisePurchase.emit({ id: p.id, body: { estado: 'ANULADA' } })">
+                Anular compra
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @if (section === 'entregas') {
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered bg-white">
+          <thead class="table-light">
+            <tr><th>Pedido</th><th>Fecha prevista</th><th>Modalidad</th><th>Franja</th><th>Destinatario</th><th>Ciudad</th><th>Fecha real</th></tr>
+          </thead>
+          <tbody>
+            @for (d of deliveries; track d.pedidoId) {
+              <tr>
+                <td>{{ d.pedidoId }}</td>
+                <td>{{ calendar(d.fechaProgramada) }}</td>
+                <td>{{ d.tipo }}</td>
+                <td>{{ d.franja || '—' }}</td>
+                <td>{{ d.nombreDestinatario || '—' }}</td>
+                <td>{{ d.ciudad || '—' }}</td>
+                <td>{{ date(d.fechaReal) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (section === 'facturas') {
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered bg-white align-middle">
+          <thead class="table-light">
+            <tr><th>Comprobante</th><th>Pedido</th><th>Emisión</th><th>Importe</th><th>Estado</th><th>Acción</th></tr>
+          </thead>
+          <tbody>
+            @for (inv of invoices; track inv.id) {
+              <tr>
+                <td>{{ inv.id }}</td>
+                <td>{{ inv.pedidoId }}</td>
+                <td>{{ date(inv.fecha) }}</td>
+                <td>{{ money(inv.total) }}</td>
+                <td>{{ inv.estado }}</td>
+                <td>
+                  @if (inv.estado === 'EMITIDA') {
+                    <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="annulInvoice.emit(inv.id)">
+                      Anular
+                    </button>
+                  } @else { — }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  `
+})
+export class AdminOperationsViewComponent {
+  @Input() section: 'proveedores' | 'compras' | 'entregas' | 'facturas' = 'proveedores';
+  @Input() vendors: Vendor[] = [];
+  @Input() components: ComponentStock[] = [];
+  @Input() purchases: Purchase[] = [];
+  @Input() deliveries: OrderDelivery[] = [];
+  @Input() invoices: Invoice[] = [];
+  @Input() isAdmin = false;
+  @Input() busy = false;
+
+  @Output() createVendor = new EventEmitter<Record<string, unknown>>();
+  @Output() saveVendorComponents = new EventEmitter<{ id: string; componentes: string[] }>();
+  @Output() deactivateVendor = new EventEmitter<string>();
+  @Output() createPurchase = new EventEmitter<Record<string, unknown>>();
+  @Output() revisePurchase = new EventEmitter<{ id: string; body: Record<string, unknown> }>();
+  @Output() annulInvoice = new EventEmitter<string>();
+
+  maxDate = todayIso();
+  newVendor = { id: '', razonSocial: '', contacto: '', telefono: '' };
+  newPurchase = { proveedorId: '', fecha: todayIso(), numeroDocumento: '' };
+  purchaseLine = { componenteId: '', loteId: '', cantidad: 1, precioUnitario: 1 };
+  vendorCompDraft: Record<string, Set<string>> = {};
+
+  money = formatMoney;
+  date = formatDateTime;
+  calendar = formatCalendarDate;
+
+  get activeComponents(): ComponentStock[] {
+    return this.components.filter(c => c.estado === 'A');
+  }
+
+  get activeVendors(): Vendor[] {
+    return this.vendors.filter(v => v.estado === 'A');
+  }
+
+  formatLots(list: { id: string }[]): string {
+    return list.map(l => l.id).join(', ');
+  }
+
+  allowedVendorComponents(): ComponentStock[] {
+    const vendor = this.vendors.find(v => v.id === this.newPurchase.proveedorId);
+    if (!vendor) return [];
+    const allowed = new Set(vendor.proveedorComponenteList.filter(l => l.estado === 'A').map(l => l.componenteId));
+    return this.activeComponents.filter(c => allowed.has(c.id));
+  }
+
+  hasVendorComp(vendor: Vendor, compId: string): boolean {
+    if (!this.vendorCompDraft[vendor.id]) {
+      this.vendorCompDraft[vendor.id] = new Set(
+        vendor.proveedorComponenteList.filter(l => l.estado === 'A').map(l => l.componenteId)
+      );
+    }
+    return this.vendorCompDraft[vendor.id].has(compId);
+  }
+
+  toggleVendorComp(vendor: Vendor, compId: string): void {
+    this.hasVendorComp(vendor, compId);
+    const set = this.vendorCompDraft[vendor.id];
+    if (set.has(compId)) set.delete(compId);
+    else set.add(compId);
+  }
+
+  getVendorComps(vendor: Vendor): string[] {
+    this.hasVendorComp(vendor, '');
+    return [...this.vendorCompDraft[vendor.id]];
+  }
+
+  emitCreateVendor(): void {
+    this.createVendor.emit({ ...this.newVendor });
+  }
+
+  submitPurchase(): void {
+    this.createPurchase.emit({
+      proveedorId: this.newPurchase.proveedorId,
+      fecha: this.newPurchase.fecha,
+      numeroDocumento: this.newPurchase.numeroDocumento.trim() || undefined,
+      detalles: [
+        {
+          componenteId: this.purchaseLine.componenteId,
+          precioUnitario: Number(this.purchaseLine.precioUnitario),
+          lotes: [
+            {
+              cantidad: Number(this.purchaseLine.cantidad),
+              ...(this.purchaseLine.loteId.trim() ? { id: this.purchaseLine.loteId.trim().toUpperCase() } : {})
+            }
+          ]
+        }
+      ]
+    });
+  }
+}
