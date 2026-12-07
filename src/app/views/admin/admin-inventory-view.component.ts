@@ -23,6 +23,59 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
       </button>
     </div>
 
+    @if (isAdmin) {
+      <div class="card shadow-sm">
+        <div class="card-header bg-white"><strong>Nuevo componente / insumo</strong></div>
+        <div class="card-body">
+          <p class="small text-muted">Registra una flor u otro material que se compra, almacena y usa para fabricar arreglos.</p>
+          <div class="row g-2">
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-id">Código interno</label>
+              <input id="new-comp-id" class="form-control form-control-sm" [(ngModel)]="newComp.id" placeholder="ROSA-VERDE" maxlength="10">
+              <div class="form-text">Identificador único, hasta 10 caracteres.</div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-name">Nombre del insumo</label>
+              <input id="new-comp-name" class="form-control form-control-sm" [(ngModel)]="newComp.nombre" placeholder="Rosa verde" maxlength="80">
+              <div class="form-text">Nombre visible en el inventario y en las recetas.</div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-type">Tipo de material</label>
+              <select id="new-comp-type" class="form-select form-select-sm" [(ngModel)]="newComp.tipo">
+                <option value="">Selecciona tipo</option>
+                @for (t of config?.tiposComponente ?? []; track t) { <option [value]="t">{{ typeLabel(t) }}</option> }
+              </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-unit">Unidad de inventario</label>
+              <select id="new-comp-unit" class="form-select form-select-sm" [(ngModel)]="newComp.unidad">
+                <option value="">Selecciona unidad</option>
+                @for (u of config?.unidades ?? []; track u) { <option [value]="u">{{ unitLabel(u) }}</option> }
+              </select>
+              <div class="form-text">Ej.: las rosas se cuentan por tallos.</div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-perishable">¿Tiene vencimiento?</label>
+              <select id="new-comp-perishable" class="form-select form-select-sm" [(ngModel)]="newComp.perecible">
+                <option value="">Selecciona una respuesta</option>
+                @for (item of config?.perecible ?? []; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
+              </select>
+              <div class="form-text">Sí: calcula la caducidad según la especie. No: no vence.</div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-min">Aviso de stock bajo</label>
+              <input id="new-comp-min" type="number" min="0" step="1" class="form-control form-control-sm" [(ngModel)]="newComp.stockMinimo">
+              <div class="form-text">Genera una alerta al llegar a esta cantidad.</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-leaf mt-2"
+            [disabled]="busy || !newComp.id.trim() || !newComp.nombre.trim() || !newComp.tipo || !newComp.unidad || !newComp.perecible"
+            (click)="emitComponent()">
+            Crear componente
+          </button>
+        </div>
+      </div>
+    }
     <div class="table-responsive mb-4">
       <table class="table table-sm table-striped table-bordered bg-white">
         <thead class="table-light">
@@ -130,7 +183,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
       </table>
     </div>
 
-    <h4 class="h6">Kardex reciente</h4>
+    <h4 class="h6">Movimientos recientes del inventario</h4>
     <div class="table-responsive mb-4">
       <table class="table table-sm table-bordered bg-white align-middle">
         <thead class="table-light">
@@ -173,59 +226,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
       </table>
     </div>
 
-    @if (isAdmin) {
-      <div class="card shadow-sm">
-        <div class="card-header bg-white"><strong>Nuevo componente / insumo</strong></div>
-        <div class="card-body">
-          <p class="small text-muted">Registra una flor u otro material que se compra, almacena y usa para fabricar arreglos.</p>
-          <div class="row g-2">
-            <div class="col-md-6 col-lg-2">
-              <label class="form-label small" for="new-comp-id">Código interno</label>
-              <input id="new-comp-id" class="form-control form-control-sm" [(ngModel)]="newComp.id" placeholder="ROSA-VERDE" maxlength="10">
-              <div class="form-text">Identificador único, hasta 10 caracteres.</div>
-            </div>
-            <div class="col-md-6 col-lg-2">
-              <label class="form-label small" for="new-comp-name">Nombre del insumo</label>
-              <input id="new-comp-name" class="form-control form-control-sm" [(ngModel)]="newComp.nombre" placeholder="Rosa verde" maxlength="80">
-              <div class="form-text">Nombre visible en el inventario y en las recetas.</div>
-            </div>
-            <div class="col-md-6 col-lg-2">
-              <label class="form-label small" for="new-comp-type">Tipo de material</label>
-              <select id="new-comp-type" class="form-select form-select-sm" [(ngModel)]="newComp.tipo">
-                <option value="">Selecciona tipo</option>
-                @for (t of config?.tiposComponente ?? []; track t) { <option [value]="t">{{ typeLabel(t) }}</option> }
-              </select>
-            </div>
-            <div class="col-md-6 col-lg-2">
-              <label class="form-label small" for="new-comp-unit">Unidad de inventario</label>
-              <select id="new-comp-unit" class="form-select form-select-sm" [(ngModel)]="newComp.unidad">
-                <option value="">Selecciona unidad</option>
-                @for (u of config?.unidades ?? []; track u) { <option [value]="u">{{ unitLabel(u) }}</option> }
-              </select>
-              <div class="form-text">Ej.: las rosas se cuentan por tallos.</div>
-            </div>
-            <div class="col-md-6 col-lg-2">
-              <label class="form-label small" for="new-comp-perishable">¿Tiene vencimiento?</label>
-              <select id="new-comp-perishable" class="form-select form-select-sm" [(ngModel)]="newComp.perecible">
-                <option value="">Selecciona una respuesta</option>
-                @for (item of config?.perecible ?? []; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
-              </select>
-              <div class="form-text">Sí: calcula la caducidad según la especie. No: no vence.</div>
-            </div>
-            <div class="col-md-6 col-lg-2">
-              <label class="form-label small" for="new-comp-min">Aviso de stock bajo</label>
-              <input id="new-comp-min" type="number" min="0" step="1" class="form-control form-control-sm" [(ngModel)]="newComp.stockMinimo">
-              <div class="form-text">Genera una alerta al llegar a esta cantidad.</div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-sm btn-leaf mt-2"
-            [disabled]="busy || !newComp.id.trim() || !newComp.nombre.trim() || !newComp.tipo || !newComp.unidad || !newComp.perecible"
-            (click)="emitComponent()">
-            Crear componente
-          </button>
-        </div>
-      </div>
-    }
+
   `
 })
 export class AdminInventoryViewComponent implements OnChanges {

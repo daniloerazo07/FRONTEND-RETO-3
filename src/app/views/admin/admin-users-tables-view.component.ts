@@ -5,7 +5,6 @@ import {
   OptionsConfig,
   Role,
   RoleCode,
-  TableMetadata,
   User
 } from '../../models/domain.model';
 
@@ -131,46 +130,14 @@ import {
       </div>
     }
 
-    @if (tableMeta && tableRows) {
-      <div class="card mt-4 shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <strong>Registros de tabla: {{ tableName }}</strong>
-          <span class="small text-muted">{{ tableTotal }} registros</span>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-sm table-striped mb-0">
-            <thead class="table-light">
-              <tr>
-                @for (col of tableMeta.columnas; track col.campo) {
-                  <th>{{ col.columna }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of tableRows; track $index) {
-                <tr>
-                  @for (col of tableMeta.columnas; track col.campo) {
-                    <td class="small">{{ formatCell(row[col.campo]) }}</td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
-    }
   `
 })
 export class AdminUsersTablesViewComponent {
-  @Input() section: 'usuarios' | 'ciudades' | 'tabla' = 'tabla';
+  @Input() section: 'usuarios' | 'ciudades' = 'usuarios';
   @Input() users: User[] = [];
   @Input() rolesCatalog: Role[] = [];
   @Input() config: OptionsConfig | null = null;
   @Input() destinations: DestinationsMap = {};
-  @Input() tableName = '';
-  @Input() tableMeta: TableMetadata | null = null;
-  @Input() tableRows: Record<string, unknown>[] | null = null;
-  @Input() tableTotal = 0;
   @Input() busy = false;
 
   @Output() createUser = new EventEmitter<Record<string, unknown>>();

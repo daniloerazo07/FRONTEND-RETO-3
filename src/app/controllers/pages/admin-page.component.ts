@@ -19,8 +19,6 @@ import {
   Role,
   StockAlerts,
   StockReservation,
-  TableMetadata,
-  TableSection,
   User,
   Vendor
 } from '../../models/domain.model';
@@ -46,25 +44,6 @@ const STAFF_TABS: TabItem[] = [
   { key: 'entregas', label: 'Entregas' },
   { key: 'facturas', label: 'Comprobantes' }
 ];
-
-const WORKFLOW_BY_TABLE: Record<string, string> = {
-  usuario: 'usuarios',
-  usuario_rol: 'usuarios',
-  direccion: 'ciudades',
-  producto: 'productos',
-  producto_componente: 'productos',
-  proveedor: 'proveedores',
-  proveedor_componente: 'proveedores',
-  compra: 'compras',
-  detalle_compra: 'compras',
-  componente: 'inventario',
-  lote: 'inventario',
-  movimiento_inventario: 'inventario',
-  reserva_inventario: 'inventario',
-  pedido: 'pedidos',
-  entrega: 'entregas',
-  factura: 'facturas'
-};
 
 @Component({
   selector: 'app-admin-page',
@@ -241,15 +220,6 @@ const WORKFLOW_BY_TABLE: Record<string, string> = {
           }
         }
 
-        @if (auth.isAdmin() && tableMeta()) {
-          <app-admin-users-tables-view
-            section="tabla"
-            [tableName]="activeTab()"
-            [tableMeta]="tableMeta()"
-            [tableRows]="tableRows()"
-            [tableTotal]="tableTotal()"
-          />
-        }
       }
     </div>
   `
@@ -287,10 +257,6 @@ export class AdminPageComponent implements OnInit {
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
   readonly orderProduction = signal<Record<string, ProductionOrder | undefined>>({});
-  readonly tableMeta = signal<TableMetadata | null>(null);
-  readonly tableRows = signal<Record<string, unknown>[] | null>(null);
-  readonly tableTotal = signal(0);
-
   money = formatMoney;
 
   ngOnInit(): void {
@@ -298,8 +264,7 @@ export class AdminPageComponent implements OnInit {
   }
 
   activeWorkflow(): string {
-    const key = this.activeTab();
-    return this.auth.isAdmin() ? (WORKFLOW_BY_TABLE[key] ?? '') : key;
+    return this.activeTab();
   }
 
   async selectTab(key: string, pageNum = 1): Promise<void> {
@@ -379,15 +344,13 @@ export class AdminPageComponent implements OnInit {
   private async initAdmin(): Promise<void> {
     this.loading.set(true);
     try {
-      const [opts, tables] = await Promise.all([
-        this.catalog.loadOptions(),
-        this.auth.isAdmin() ? this.admin.listTables() : Promise.resolve<TableSection[] | null>(null)
-      ]);
+      const opts = await this.catalog.loadOptions();
       this.config.set(opts);
-      if (tables) {
+      if (this.auth.isAdmin()) {
         this.tabs.set([
-          { key: 'resumen', label: 'Resumen' },
-          ...tables.map(t => ({ key: t.tabla, label: t.etiqueta }))
+          ...STAFF_TABS,
+          { key: 'usuarios', label: 'Usuarios y roles' },
+          { key: 'ciudades', label: 'Zonas de entrega' }
         ]);
       }
       await this.loadCurrentModule();
@@ -401,21 +364,8 @@ export class AdminPageComponent implements OnInit {
 
   private async loadCurrentModule(): Promise<void> {
     this.loading.set(true);
-    this.tableMeta.set(null);
-    this.tableRows.set(null);
-    const key = this.activeTab();
     const workflow = this.activeWorkflow();
     try {
-      if (this.auth.isAdmin() && key !== 'resumen') {
-        const [meta, rowsRes] = await Promise.all([
-          this.admin.getTableMeta(key),
-          this.admin.listTableRows(key, `limit=12&page=${this.page()}`)
-        ]);
-        this.tableMeta.set(meta);
-        this.tableRows.set(rowsRes.data);
-        this.tableTotal.set(rowsRes.total);
-      }
-
       switch (workflow) {
         case 'resumen':
           this.summary.set(await this.admin.getSummary());
