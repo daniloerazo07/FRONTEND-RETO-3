@@ -104,7 +104,11 @@ import { formatMoney } from '../../models/format.util';
                   <div class="col-md-4">
                     <label class="form-label small" [for]="'new-recipe-quantity-' + $index">{{ quantityLabel(line.componenteId) }}</label>
                     <input [id]="'new-recipe-quantity-' + $index" type="number" [min]="quantityMin(line.componenteId)"
-                      [step]="quantityStep(line.componenteId)" class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                      [max]="quantityMax(line.componenteId)" [step]="quantityStep(line.componenteId)"
+                      class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                    @if (line.componenteId) {
+                      <div class="form-text">Disponible: {{ quantityMax(line.componenteId) }} {{ quantityUnitLabel(line.componenteId) }}.</div>
+                    }
                   </div>
                   <div class="col-md-2">
                     <button type="button" class="btn btn-sm btn-outline-danger w-100"
@@ -217,8 +221,11 @@ import { formatMoney } from '../../models/format.util';
                   <div class="col-md-4">
                     <label class="form-label small" [for]="'edit-recipe-quantity-' + product.id + '-' + $index">{{ quantityLabel(line.componenteId) }}</label>
                     <input [id]="'edit-recipe-quantity-' + product.id + '-' + $index" type="number"
-                      [min]="quantityMin(line.componenteId)" [step]="quantityStep(line.componenteId)"
+                      [min]="quantityMin(line.componenteId)" [max]="quantityMax(line.componenteId)" [step]="quantityStep(line.componenteId)"
                       class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                    @if (line.componenteId) {
+                      <div class="form-text">Disponible: {{ quantityMax(line.componenteId) }} {{ quantityUnitLabel(line.componenteId) }}.</div>
+                    }
                   </div>
                   <div class="col-md-2">
                     <button type="button" class="btn btn-sm btn-outline-danger w-100"
@@ -298,12 +305,20 @@ export class AdminProductsViewComponent {
     return this.activeComponents.find(row => row.id === componentId)?.unidad === 'METRO' ? 0.01 : 1;
   }
 
+  quantityMax(componentId: string): number {
+    const component = this.activeComponents.find(row => row.id === componentId);
+    if (!component) return 0;
+    const available = Math.max(0, component.stock.disponible);
+    return component.unidad === 'METRO' ? Math.floor(available * 100) / 100 : Math.floor(available);
+  }
+
+  quantityUnitLabel(componentId: string): string {
+    const unit = this.activeComponents.find(row => row.id === componentId)?.unidad;
+    return unit ? this.unitLabel(unit) : '';
+  }
+
   setRecipeComponent(line: RecipeLine, componentId: string): void {
     line.componenteId = componentId;
-    const component = this.activeComponents.find(row => row.id === componentId);
-    if (component && component.unidad !== 'METRO' && !Number.isInteger(Number(line.cantidad))) {
-      line.cantidad = Math.max(1, Math.round(Number(line.cantidad) || 1));
-    }
   }
 
   recipeIsValid(recipe: RecipeLine[]): boolean {
@@ -313,6 +328,7 @@ export class AdminProductsViewComponent {
       const component = this.activeComponents.find(row => row.id === line.componenteId);
       const quantity = Number(line.cantidad);
       return !!component && Number.isFinite(quantity) && quantity > 0
+        && quantity <= this.quantityMax(line.componenteId)
         && (component.unidad === 'METRO' || Number.isInteger(quantity));
     });
   }
@@ -323,10 +339,17 @@ export class AdminProductsViewComponent {
     const invalid = recipe.find(line => {
       const component = this.activeComponents.find(row => row.id === line.componenteId);
       return !component || !Number.isFinite(Number(line.cantidad)) || Number(line.cantidad) <= 0
+        || Number(line.cantidad) > this.quantityMax(line.componenteId)
         || (component.unidad !== 'METRO' && !Number.isInteger(Number(line.cantidad)));
     });
     if (invalid) {
       const component = this.activeComponents.find(row => row.id === invalid.componenteId);
+      if (component && this.quantityMax(invalid.componenteId) <= 0) {
+        return `No hay ${this.unitLabel(component.unidad)} disponibles de ${component.nombre}. Registra una compra primero.`;
+      }
+      if (component && Number(invalid.cantidad) > this.quantityMax(invalid.componenteId)) {
+        return `Solo hay ${this.quantityMax(invalid.componenteId)} ${this.unitLabel(component.unidad)} disponibles de ${component.nombre}.`;
+      }
       return component?.unidad === 'METRO'
         ? 'Ingresa una cantidad de metros mayor que cero.'
         : `La cantidad de ${component?.nombre ?? 'este insumo'} debe ser un número entero mayor que cero.`;
