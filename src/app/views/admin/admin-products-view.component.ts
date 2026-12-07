@@ -10,6 +10,34 @@ import { formatMoney } from '../../models/format.util';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isAdmin) {
+      <div class="card mb-3 shadow-sm">
+        <div class="card-header bg-white"><strong>Ocasiones del catálogo</strong></div>
+        <div class="card-body">
+          <p class="small text-muted">Agrega una ocasión una sola vez. Después aparecerá como opción al clasificar los arreglos y en los filtros de la tienda.</p>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label small" for="new-occasion-name">Nombre de la ocasión</label>
+              <input id="new-occasion-name" class="form-control form-control-sm" [(ngModel)]="newOccasion.nombre"
+                maxlength="60" placeholder="Ej.: Graduación">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="new-occasion-detail">Descripción para la tienda (opcional)</label>
+              <input id="new-occasion-detail" class="form-control form-control-sm" [(ngModel)]="newOccasion.detalle"
+                maxlength="120" placeholder="Ej.: Flores para celebrar un logro">
+            </div>
+            <div class="col-md-2">
+              <button type="button" class="btn btn-sm btn-leaf w-100" [disabled]="busy || newOccasion.nombre.trim().length < 2"
+                (click)="submitOccasion()">
+                Agregar ocasión
+              </button>
+            </div>
+          </div>
+          <div class="small mt-2"><strong>Ocasiones disponibles:</strong>
+            {{ occasionNames() || 'Todavía no hay ocasiones.' }}
+          </div>
+        </div>
+      </div>
+
       <div class="card mb-4 shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
           <strong>Crear arreglo</strong>
@@ -40,6 +68,7 @@ import { formatMoney } from '../../models/format.util';
 
             <div class="mb-3">
               <span class="small fw-semibold d-block mb-1">Ocasiones</span>
+              <div class="form-text mb-2">Marca las categorías donde aparecerá este arreglo en la tienda. Esto no cambia los insumos ni el precio.</div>
               <div class="d-flex flex-wrap gap-3">
                 @for (occ of config?.ocasiones ?? []; track occ.id) {
                   <label class="form-check-label small">
@@ -57,23 +86,28 @@ import { formatMoney } from '../../models/format.util';
 
             <div class="mb-3">
               <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small fw-semibold">Receta (PVP = costo + 50%)</span>
+                <span class="small fw-semibold">Insumos por cada arreglo</span>
                 <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addRecipeRow(newRecipe)">
                   + Componente
                 </button>
               </div>
+              <p class="form-text">Indica cuánto de cada insumo se usa para fabricar <strong>un</strong> arreglo. Este campo es cantidad, no precio. Tallos, unidades y paquetes usan números enteros; solo los metros aceptan decimales. El precio de venta se calcula con el costo de la receta más el 50 %.</p>
               @for (line of newRecipe; track $index) {
                 <div class="row g-2 mb-2 align-items-center">
                   <div class="col-md-6">
-                    <select class="form-select form-select-sm" [(ngModel)]="line.componenteId">
+                    <label class="form-label small" [for]="'new-recipe-component-' + $index">Insumo</label>
+                    <select [id]="'new-recipe-component-' + $index" class="form-select form-select-sm"
+                      [ngModel]="line.componenteId" (ngModelChange)="setRecipeComponent(line, $event)">
                       <option value="">Selecciona un componente</option>
                       @for (comp of activeComponents; track comp.id) {
-                        <option [value]="comp.id">{{ comp.nombre }} · {{ comp.unidad }}</option>
+                        <option [value]="comp.id">{{ comp.nombre }} · {{ unitLabel(comp.unidad) }}</option>
                       }
                     </select>
                   </div>
                   <div class="col-md-4">
-                    <input type="number" min="0.01" step="0.01" class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                    <label class="form-label small" [for]="'new-recipe-quantity-' + $index">{{ quantityLabel(line.componenteId) }}</label>
+                    <input [id]="'new-recipe-quantity-' + $index" type="number" [min]="quantityMin(line.componenteId)"
+                      [step]="quantityStep(line.componenteId)" class="form-control form-control-sm" [(ngModel)]="line.cantidad">
                   </div>
                   <div class="col-md-2">
                     <button type="button" class="btn btn-sm btn-outline-danger w-100"
@@ -84,9 +118,14 @@ import { formatMoney } from '../../models/format.util';
                   </div>
                 </div>
               }
+              @if (!recipeIsValid(newRecipe)) {
+                <p class="small text-danger mb-0">{{ recipeValidationMessage(newRecipe) }}</p>
+              }
             </div>
 
-            <button type="button" class="btn btn-leaf btn-sm" [disabled]="busy" (click)="submitCreate()">
+            <button type="button" class="btn btn-leaf btn-sm"
+              [disabled]="busy || newProd.id.trim().length < 1 || newProd.nombre.trim().length < 2 || !recipeIsValid(newRecipe)"
+              (click)="submitCreate()">
               Guardar arreglo
             </button>
           </div>
@@ -161,22 +200,28 @@ import { formatMoney } from '../../models/format.util';
 
               <hr>
               <div class="d-flex justify-content-between align-items-center mb-2">
-                <strong class="small">Receta actual</strong>
+                <strong class="small">Insumos por cada arreglo</strong>
                 <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addRecipeRow(editRecipe)">
                   + Componente
                 </button>
               </div>
+              <p class="form-text">La cantidad indica lo que consume una unidad del arreglo; no es el precio. Los tallos, unidades y paquetes deben ser enteros. Solo los metros aceptan fracciones.</p>
               @for (line of editRecipe; track $index) {
                 <div class="row g-2 mb-2 align-items-center">
                   <div class="col-md-6">
-                    <select class="form-select form-select-sm" [(ngModel)]="line.componenteId">
+                    <label class="form-label small" [for]="'edit-recipe-component-' + product.id + '-' + $index">Insumo</label>
+                    <select [id]="'edit-recipe-component-' + product.id + '-' + $index" class="form-select form-select-sm"
+                      [ngModel]="line.componenteId" (ngModelChange)="setRecipeComponent(line, $event)">
                       @for (comp of activeComponents; track comp.id) {
-                        <option [value]="comp.id">{{ comp.nombre }} · {{ comp.unidad }}</option>
+                        <option [value]="comp.id">{{ comp.nombre }} · {{ unitLabel(comp.unidad) }}</option>
                       }
                     </select>
                   </div>
                   <div class="col-md-4">
-                    <input type="number" min="0.01" step="0.01" class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                    <label class="form-label small" [for]="'edit-recipe-quantity-' + product.id + '-' + $index">{{ quantityLabel(line.componenteId) }}</label>
+                    <input [id]="'edit-recipe-quantity-' + product.id + '-' + $index" type="number"
+                      [min]="quantityMin(line.componenteId)" [step]="quantityStep(line.componenteId)"
+                      class="form-control form-control-sm" [(ngModel)]="line.cantidad">
                   </div>
                   <div class="col-md-2">
                     <button type="button" class="btn btn-sm btn-outline-danger w-100"
@@ -187,7 +232,10 @@ import { formatMoney } from '../../models/format.util';
                   </div>
                 </div>
               }
-              <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy" (click)="submitRecipe(product.id)">
+              @if (!recipeIsValid(editRecipe)) {
+                <p class="small text-danger mb-2">{{ recipeValidationMessage(editRecipe) }}</p>
+              }
+              <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy || !recipeIsValid(editRecipe)" (click)="submitRecipe(product.id)">
                 Guardar receta y recalcular PVP
               </button>
             } @else {
@@ -211,11 +259,13 @@ export class AdminProductsViewComponent {
   @Input() busy = false;
 
   @Output() createProduct = new EventEmitter<Record<string, unknown>>();
+  @Output() createOccasion = new EventEmitter<{ nombre: string; detalle: string }>();
   @Output() updateProduct = new EventEmitter<{ id: string; body: Record<string, unknown> }>();
   @Output() updateRecipe = new EventEmitter<{ id: string; receta: RecipeLine[] }>();
   @Output() deactivateProduct = new EventEmitter<string>();
 
   showCreate = false;
+  newOccasion = { nombre: '', detalle: '' };
   openId = '';
   newProd = { id: '', nombre: '', descripcion: '', imagen: '', estado: 'A' };
   newCategories = new Set<string>();
@@ -226,6 +276,72 @@ export class AdminProductsViewComponent {
   editRecipe: RecipeLine[] = [];
 
   money = formatMoney;
+
+  occasionNames(): string {
+    return (this.config?.ocasiones ?? []).map(item => item.nombre).join(', ');
+  }
+
+  unitLabel(unit: string): string {
+    const labels: Record<string, string> = {
+      TALLO: 'tallos', UNIDAD: 'unidades', METRO: 'metros', PAQUETE: 'paquetes'
+    };
+    return labels[unit] ?? unit.toLowerCase();
+  }
+
+  quantityLabel(componentId: string): string {
+    const component = this.activeComponents.find(row => row.id === componentId);
+    return component ? `Cantidad (${this.unitLabel(component.unidad)}) por arreglo` : 'Cantidad por arreglo';
+  }
+
+  quantityStep(componentId: string): number {
+    return this.activeComponents.find(row => row.id === componentId)?.unidad === 'METRO' ? 0.01 : 1;
+  }
+
+  quantityMin(componentId: string): number {
+    return this.activeComponents.find(row => row.id === componentId)?.unidad === 'METRO' ? 0.01 : 1;
+  }
+
+  setRecipeComponent(line: RecipeLine, componentId: string): void {
+    line.componenteId = componentId;
+    const component = this.activeComponents.find(row => row.id === componentId);
+    if (component && component.unidad !== 'METRO' && !Number.isInteger(Number(line.cantidad))) {
+      line.cantidad = Math.max(1, Math.round(Number(line.cantidad) || 1));
+    }
+  }
+
+  recipeIsValid(recipe: RecipeLine[]): boolean {
+    if (!recipe.length || recipe.some(line => !line.componenteId)) return false;
+    if (new Set(recipe.map(line => line.componenteId)).size !== recipe.length) return false;
+    return recipe.every(line => {
+      const component = this.activeComponents.find(row => row.id === line.componenteId);
+      const quantity = Number(line.cantidad);
+      return !!component && Number.isFinite(quantity) && quantity > 0
+        && (component.unidad === 'METRO' || Number.isInteger(quantity));
+    });
+  }
+
+  recipeValidationMessage(recipe: RecipeLine[]): string {
+    if (recipe.some(line => !line.componenteId)) return 'Elige un insumo en cada fila o quita la fila que no vas a usar.';
+    if (new Set(recipe.map(line => line.componenteId)).size !== recipe.length) return 'Cada insumo debe aparecer una sola vez. Suma las cantidades en su fila.';
+    const invalid = recipe.find(line => {
+      const component = this.activeComponents.find(row => row.id === line.componenteId);
+      return !component || !Number.isFinite(Number(line.cantidad)) || Number(line.cantidad) <= 0
+        || (component.unidad !== 'METRO' && !Number.isInteger(Number(line.cantidad)));
+    });
+    if (invalid) {
+      const component = this.activeComponents.find(row => row.id === invalid.componenteId);
+      return component?.unidad === 'METRO'
+        ? 'Ingresa una cantidad de metros mayor que cero.'
+        : `La cantidad de ${component?.nombre ?? 'este insumo'} debe ser un número entero mayor que cero.`;
+    }
+    return 'Agrega al menos un insumo a la receta.';
+  }
+
+  submitOccasion(): void {
+    const nombre = this.newOccasion.nombre.trim().replace(/\s+/g, ' ');
+    const detalle = this.newOccasion.detalle.trim().replace(/\s+/g, ' ');
+    if (nombre.length >= 2) this.createOccasion.emit({ nombre, detalle });
+  }
 
   get activeComponents(): ComponentStock[] {
     return this.components.filter(c => c.estado === 'A');
@@ -261,6 +377,7 @@ export class AdminProductsViewComponent {
   }
 
   submitCreate(): void {
+    if (!this.recipeIsValid(this.newRecipe) || this.newProd.id.trim().length < 1 || this.newProd.nombre.trim().length < 2) return;
     this.createProduct.emit({
       ...this.newProd,
       id: this.newProd.id.trim().toUpperCase(),
@@ -278,6 +395,7 @@ export class AdminProductsViewComponent {
   }
 
   submitRecipe(id: string): void {
+    if (!this.recipeIsValid(this.editRecipe)) return;
     this.updateRecipe.emit({
       id,
       receta: this.editRecipe.map(r => ({ componenteId: r.componenteId, cantidad: Number(r.cantidad) }))

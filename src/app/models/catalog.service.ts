@@ -51,6 +51,10 @@ export class CatalogService {
   async loadOptions(): Promise<OptionsConfig> {
     const existing = this.optionsSignal();
     if (existing) return existing;
+    return this.refreshOptions();
+  }
+
+  async refreshOptions(): Promise<OptionsConfig> {
     const response = await this.api.get<{ data: OptionsConfig }>('/opciones');
     this.optionsSignal.set(response.data);
     return response.data;

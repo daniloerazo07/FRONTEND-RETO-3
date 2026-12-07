@@ -177,30 +177,49 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
       <div class="card shadow-sm">
         <div class="card-header bg-white"><strong>Nuevo componente / insumo</strong></div>
         <div class="card-body">
+          <p class="small text-muted">Registra una flor u otro material que se compra, almacena y usa para fabricar arreglos.</p>
           <div class="row g-2">
-            <div class="col-md-2"><input class="form-control form-control-sm" [(ngModel)]="newComp.id" placeholder="Código" maxlength="10"></div>
-            <div class="col-md-3"><input class="form-control form-control-sm" [(ngModel)]="newComp.nombre" placeholder="Nombre" maxlength="80"></div>
-            <div class="col-md-2">
-              <select class="form-select form-select-sm" [(ngModel)]="newComp.tipo">
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-id">Código interno</label>
+              <input id="new-comp-id" class="form-control form-control-sm" [(ngModel)]="newComp.id" placeholder="ROSA-VERDE" maxlength="10">
+              <div class="form-text">Identificador único, hasta 10 caracteres.</div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-name">Nombre del insumo</label>
+              <input id="new-comp-name" class="form-control form-control-sm" [(ngModel)]="newComp.nombre" placeholder="Rosa verde" maxlength="80">
+              <div class="form-text">Nombre visible en el inventario y en las recetas.</div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-type">Tipo de material</label>
+              <select id="new-comp-type" class="form-select form-select-sm" [(ngModel)]="newComp.tipo">
                 <option value="">Selecciona tipo</option>
-                @for (t of config?.tiposComponente ?? []; track t) { <option [value]="t">{{ t }}</option> }
+                @for (t of config?.tiposComponente ?? []; track t) { <option [value]="t">{{ typeLabel(t) }}</option> }
               </select>
             </div>
-            <div class="col-md-2">
-              <select class="form-select form-select-sm" [(ngModel)]="newComp.unidad">
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-unit">Unidad de inventario</label>
+              <select id="new-comp-unit" class="form-select form-select-sm" [(ngModel)]="newComp.unidad">
                 <option value="">Selecciona unidad</option>
-                @for (u of config?.unidades ?? []; track u) { <option [value]="u">{{ u }}</option> }
+                @for (u of config?.unidades ?? []; track u) { <option [value]="u">{{ unitLabel(u) }}</option> }
               </select>
+              <div class="form-text">Ej.: las rosas se cuentan por tallos.</div>
             </div>
-            <div class="col-md-1">
-              <select class="form-select form-select-sm" [(ngModel)]="newComp.perecible">
-                <option value="">Selecciona</option>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-perishable">¿Tiene vencimiento?</label>
+              <select id="new-comp-perishable" class="form-select form-select-sm" [(ngModel)]="newComp.perecible">
+                <option value="">Selecciona una respuesta</option>
                 @for (item of config?.perecible ?? []; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
               </select>
+              <div class="form-text">Sí: calcula la caducidad según la especie. No: no vence.</div>
             </div>
-            <div class="col-md-2"><input type="number" min="0" class="form-control form-control-sm" [(ngModel)]="newComp.stockMinimo" placeholder="Mín."></div>
+            <div class="col-md-6 col-lg-2">
+              <label class="form-label small" for="new-comp-min">Aviso de stock bajo</label>
+              <input id="new-comp-min" type="number" min="0" step="1" class="form-control form-control-sm" [(ngModel)]="newComp.stockMinimo">
+              <div class="form-text">Genera una alerta al llegar a esta cantidad.</div>
+            </div>
           </div>
-          <button type="button" class="btn btn-sm btn-leaf mt-2" [disabled]="busy || !newComp.id || !newComp.nombre"
+          <button type="button" class="btn btn-sm btn-leaf mt-2"
+            [disabled]="busy || !newComp.id.trim() || !newComp.nombre.trim() || !newComp.tipo || !newComp.unidad || !newComp.perecible"
             (click)="emitComponent()">
             Crear componente
           </button>
@@ -247,6 +266,21 @@ export class AdminInventoryViewComponent implements OnChanges {
 
   joinIds(list: { id: string }[]): string {
     return list.length ? list.map(i => i.id).join(', ') : 'Ninguno';
+  }
+
+  typeLabel(type: string): string {
+    const labels: Record<string, string> = {
+      FLOR: 'Flor', FOLLAJE: 'Follaje', INSUMO: 'Insumo general',
+      ENVOLTURA: 'Envoltura', DECORACION: 'Decoración'
+    };
+    return labels[type] ?? type;
+  }
+
+  unitLabel(unit: string): string {
+    const labels: Record<string, string> = {
+      TALLO: 'Tallos', UNIDAD: 'Unidades', METRO: 'Metros', PAQUETE: 'Paquetes'
+    };
+    return labels[unit] ?? unit;
   }
 
   emitAdjustment(): void {

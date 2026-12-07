@@ -137,6 +137,7 @@ const WORKFLOW_BY_TABLE: Record<string, string> = {
               [isAdmin]="auth.isAdmin()"
               [busy]="busy()"
               (createProduct)="onCreateProduct($event)"
+              (createOccasion)="onCreateOccasion($event)"
               (updateProduct)="onUpdateProduct($event)"
               (updateRecipe)="onUpdateRecipe($event)"
               (deactivateProduct)="onDeactivateProduct($event)"
@@ -235,6 +236,7 @@ const WORKFLOW_BY_TABLE: Record<string, string> = {
               [destinations]="destinations()"
               [busy]="busy()"
               (createCity)="onCreateCity($event)"
+              (createProvince)="onCreateProvince($event)"
             />
           }
         }
@@ -309,6 +311,10 @@ export class AdminPageComponent implements OnInit {
   }
 
   onCreateProduct = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createProduct(body));
+  onCreateOccasion = (body: { nombre: string; detalle: string }) => this.runMutation(async () => {
+    await this.admin.createOccasion(body);
+    this.config.set(await this.catalog.refreshOptions());
+  });
   onUpdateProduct = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.updateProduct(e.id, e.body));
   onUpdateRecipe = (e: { id: string; receta: { componenteId: string; cantidad: number }[] }) => this.runMutation(() => this.admin.updateRecipe(e.id, e.receta));
   onDeactivateProduct = (id: string) => this.runMutation(() => this.admin.deactivateProduct(id));
@@ -331,6 +337,7 @@ export class AdminPageComponent implements OnInit {
   onUpdateUserRoles = (e: { id: string; roles: ('CLI' | 'EMP' | 'ADM')[] }) => this.runMutation(() => this.admin.updateUserRoles(e.id, e.roles));
   onUpdateUserState = (e: { id: string; estado: string }) => this.runMutation(() => this.admin.updateUserState(e.id, e.estado));
   onCreateCity = (e: { provincia: string; ciudad: string }) => this.runMutation(() => this.admin.createCity(e.provincia, e.ciudad));
+  onCreateProvince = (provincia: string) => this.runMutation(() => this.admin.createProvince(provincia));
 
   async runMutation(action: () => Promise<unknown>): Promise<void> {
     this.busy.set(true);

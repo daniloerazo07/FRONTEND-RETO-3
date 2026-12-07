@@ -75,6 +75,26 @@ import {
 
     @if (section === 'ciudades') {
       <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white"><strong>Agregar provincia</strong></div>
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-8">
+              <label class="form-label small" for="new-province-name">Nombre de la provincia</label>
+              <input id="new-province-name" class="form-control form-control-sm" [(ngModel)]="newProvince"
+                maxlength="60" placeholder="Ej.: Provincia de prueba">
+              <div class="form-text">Se agregará al catálogo de destinos. Luego podrás añadir ciudades para esa provincia.</div>
+            </div>
+            <div class="col-md-4">
+              <button type="button" class="btn btn-sm btn-leaf w-100" [disabled]="busy || !newProvince.trim()"
+                (click)="emitCreateProvince()">
+                Agregar provincia
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4 shadow-sm">
         <div class="card-header bg-white"><strong>Agregar ciudad de cobertura</strong></div>
         <div class="card-body">
           <div class="row g-2 align-items-end">
@@ -157,11 +177,13 @@ export class AdminUsersTablesViewComponent {
   @Output() updateUserRoles = new EventEmitter<{ id: string; roles: RoleCode[] }>();
   @Output() updateUserState = new EventEmitter<{ id: string; estado: string }>();
   @Output() createCity = new EventEmitter<{ provincia: string; ciudad: string }>();
+  @Output() createProvince = new EventEmitter<string>();
 
   newUser = { cedula: '', nombre: '', apellido: '', correo: '', password: '' };
   newUserRoles = new Set<RoleCode>(['EMP']);
   userRolesDraft: Record<string, Set<RoleCode>> = {};
   newCity = { provincia: '', ciudad: '' };
+  newProvince = '';
 
   provinces(): string[] {
     return Object.keys(this.destinations).sort((a, b) => a.localeCompare(b, 'es'));
@@ -197,6 +219,11 @@ export class AdminUsersTablesViewComponent {
 
   emitCreateCity(): void {
     this.createCity.emit({ ...this.newCity });
+  }
+
+  emitCreateProvince(): void {
+    const provincia = this.newProvince.trim().replace(/\s+/g, ' ');
+    if (provincia) this.createProvince.emit(provincia);
   }
 
   formatCell(value: unknown): string {

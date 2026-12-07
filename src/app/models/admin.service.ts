@@ -187,6 +187,14 @@ export class AdminService {
     return this.api.post('/admin/ciudades', { provincia, ciudad });
   }
 
+  createProvince(provincia: string): Promise<unknown> {
+    return this.api.post('/admin/provincias', { provincia });
+  }
+
+  createOccasion(body: { nombre: string; detalle: string }): Promise<unknown> {
+    return this.api.post('/admin/ocasiones', body);
+  }
+
   listTables(): Promise<TableSection[]> {
     return this.api.get<{ data: TableSection[] }>('/admin/tablas').then(res => res.data);
   }

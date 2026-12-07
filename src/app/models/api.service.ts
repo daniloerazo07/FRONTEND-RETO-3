@@ -76,7 +76,11 @@ export class ApiService {
       }
       const payload = error.error as { error?: { message?: string; details?: ApiDetailError[] } } | null;
       const message = payload?.error?.message ?? 'Ocurrió un error al comunicarse con la API.';
-      return new ApiRequestError(message, error.status, payload?.error?.details);
+      const details = payload?.error?.details;
+      const detailText = details?.length
+        ? ` ${details.map(item => `${item.field}: ${item.message}`).join(' ' )}`
+        : '';
+      return new ApiRequestError(message + detailText, error.status, details);
     }
     return new ApiRequestError('Error inesperado en la solicitud.', 0);
   }
