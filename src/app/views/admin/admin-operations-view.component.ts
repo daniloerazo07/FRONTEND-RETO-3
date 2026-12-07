@@ -94,10 +94,11 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
           <div class="row g-2 align-items-end mb-2">
             <div class="col-md-4">
               <label class="form-label small" for="pur-comp">Componente</label>
-              <select id="pur-comp" class="form-select form-select-sm" [(ngModel)]="purchaseLine.componenteId">
+              <select id="pur-comp" class="form-select form-select-sm" [ngModel]="purchaseLine.componenteId"
+                (ngModelChange)="setPurchaseComponent($event)">
                 <option value="">Selecciona</option>
                 @for (c of allowedVendorComponents(); track c.id) {
-                  <option [value]="c.id">{{ c.nombre }}</option>
+                  <option [value]="c.id">{{ c.nombre }} ({{ unitLabel(c.unidad) }})</option>
                 }
               </select>
             </div>
@@ -107,7 +108,12 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
             </div>
             <div class="col-md-2">
               <label class="form-label small" for="pur-qty">Cantidad</label>
-              <input id="pur-qty" type="number" min="0.01" step="0.01" class="form-control form-control-sm" [(ngModel)]="purchaseLine.cantidad">
+              <input id="pur-qty" type="number" [min]="purchaseQuantityMin()" [step]="purchaseQuantityStep()"
+                class="form-control form-control-sm" [(ngModel)]="purchaseLine.cantidad">
+              <div class="form-text">{{ purchaseQuantityHelp() }}</div>
+              @if (purchaseLine.componenteId && !purchaseQuantityValid()) {
+                <div class="small text-danger">{{ purchaseQuantityError() }}</div>
+              }
             </div>
             <div class="col-md-3">
               <label class="form-label small" for="pur-price">Costo unitario (USD)</label>
@@ -116,7 +122,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
           </div>
 
           <button type="button" class="btn btn-sm btn-leaf"
-            [disabled]="busy || !newPurchase.proveedorId || !purchaseLine.componenteId"
+            [disabled]="busy || !newPurchase.proveedorId || !purchaseLine.componenteId || !purchaseQuantityValid()"
             (click)="submitPurchase()">
             Registrar compra
           </button>
@@ -252,6 +258,56 @@ export class AdminOperationsViewComponent {
     if (!vendor) return [];
     const allowed = new Set(vendor.proveedorComponenteList.filter(l => l.estado === 'A').map(l => l.componenteId));
     return this.activeComponents.filter(c => allowed.has(c.id));
+  }
+
+  private selectedPurchaseComponent(): ComponentStock | undefined {
+    return this.components.find(component => component.id === this.purchaseLine.componenteId);
+  }
+
+  unitLabel(unit: string): string {
+    const labels: Record<string, string> = {
+      TALLO: 'tallos', UNIDAD: 'unidades', METRO: 'metros', PAQUETE: 'paquetes'
+    };
+    return labels[unit] ?? unit.toLowerCase();
+  }
+
+  purchaseQuantityStep(): number {
+    return this.selectedPurchaseComponent()?.unidad === 'METRO' ? 0.01 : 1;
+  }
+
+  purchaseQuantityMin(): number {
+    return this.selectedPurchaseComponent()?.unidad === 'METRO' ? 0.01 : 1;
+  }
+
+  purchaseQuantityHelp(): string {
+    const component = this.selectedPurchaseComponent();
+    if (!component) return 'Selecciona un insumo para ver cómo se cuenta.';
+    return component.unidad === 'METRO'
+      ? `Ingresa cuántos ${this.unitLabel(component.unidad)} recibiste; admite decimales.`
+      : `Ingresa cuántos ${this.unitLabel(component.unidad)} recibiste; debe ser un número entero.`;
+  }
+
+  purchaseQuantityValid(): boolean {
+    const component = this.selectedPurchaseComponent();
+    const quantity = Number(this.purchaseLine.cantidad);
+    return !!component && Number.isFinite(quantity) && quantity > 0
+      && (component.unidad === 'METRO' || Number.isInteger(quantity));
+  }
+
+  purchaseQuantityError(): string {
+    const component = this.selectedPurchaseComponent();
+    if (!component) return 'Selecciona un insumo válido.';
+    return component.unidad === 'METRO'
+      ? 'Ingresa una cantidad de metros mayor que cero.'
+      : `La cantidad debe ser un número entero de ${this.unitLabel(component.unidad)}.`;
+  }
+
+  setPurchaseComponent(id: string): void {
+    this.purchaseLine.componenteId = id;
+    const component = this.selectedPurchaseComponent();
+    if (component && component.unidad !== 'METRO' && !Number.isInteger(Number(this.purchaseLine.cantidad))) {
+      this.purchaseLine.cantidad = Math.max(1, Math.round(Number(this.purchaseLine.cantidad) || 1));
+    }
   }
 
   hasVendorComp(vendor: Vendor, compId: string): boolean {
