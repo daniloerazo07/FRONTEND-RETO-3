@@ -81,6 +81,7 @@ import {
             <div class="col-md-5">
               <label class="form-label small" for="city-prov">Provincia</label>
               <select id="city-prov" class="form-select form-select-sm" [(ngModel)]="newCity.provincia">
+                <option value="">Selecciona provincia</option>
                 @for (p of provinces(); track p) { <option [value]="p">{{ p }}</option> }
               </select>
             </div>
@@ -160,7 +161,7 @@ export class AdminUsersTablesViewComponent {
   newUser = { cedula: '', nombre: '', apellido: '', correo: '', password: '' };
   newUserRoles = new Set<RoleCode>(['EMP']);
   userRolesDraft: Record<string, Set<RoleCode>> = {};
-  newCity = { provincia: 'Pichincha', ciudad: '' };
+  newCity = { provincia: '', ciudad: '' };
 
   provinces(): string[] {
     return Object.keys(this.destinations).sort((a, b) => a.localeCompare(b, 'es'));

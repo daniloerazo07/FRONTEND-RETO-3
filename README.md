@@ -13,7 +13,7 @@ Aplicación web SPA desarrollada con **Angular 19**, **Bootstrap 5** y **TypeScr
 ## Seguridad implementada (OWASP Top 10)
 
 1. **A01 – Broken Access Control:** Rutas privadas protegidas con `authGuard` y `roleGuard(['CLI'])` / `roleGuard(['EMP', 'ADM'])` más validación estricta en el backend por JWT y roles.
-2. **A02 – Cryptographic Failures:** Autenticación basada en tokens **JWT** firmados (`HS256`), expiración verificada en cliente y servidor, envío por cabecera `Authorization: Bearer <token>` mediante `authInterceptor` y cierre de sesión con revocación en backend.
+2. **A02 – Cryptographic Failures:** JWT firmado y validado en el backend, emitido únicamente en cookie `HttpOnly`, `Secure` y `SameSite=None` en producción; Angular envía credenciales y recupera la sesión con `/auth/me`, sin guardar tokens en almacenamiento web.
 3. **A03 – Injection / XSS:** Sanitización automática de Angular en plantillas, prohibición de HTML sin escapar, validación de URLs de imagen (`safeImageUrl`) y validadores estrictos en `ReactiveForms` alineados con `express-validator` en la API.
 
 ## Rutas de la aplicación
@@ -39,7 +39,6 @@ npm run build    # Compilación optimizada de producción en dist/violetta-front
 ```
 
 > Nota en Windows PowerShell: si la política de ejecución bloquea `npm.ps1`, utiliza `npm.cmd` (por ejemplo, `npm.cmd start`, `npm.cmd test`, `npm.cmd run lint`).
-
 ## Optimización aplicada
 
 - **Lazy loading** de todas las rutas mediante `loadComponent`.
@@ -47,6 +46,6 @@ npm run build    # Compilación optimizada de producción en dist/violetta-front
 - **`@for ... track`** en listados e imágenes con `loading="lazy"`.
 - Configuración de producción con reemplazo automático de variables de entorno (`environment.prod.ts`) y *bundle budgets* en `angular.json`.
 
-## Despliegue en Render
+## Despliegue en GitHub Pages
 
-El repositorio incluye `render.yaml` para publicar esta SPA como sitio estático en Render. Conecta `daniloerazo07/FRONTEND-RETO-3` en la rama `main`; Render ejecuta `npm ci && npm run build` y publica `dist/violetta-frontend/browser`. El archivo también configura el fallback de rutas Angular. La URL de producción de la API se configura en `src/environments/environment.prod.ts`; agrega el dominio HTTPS del sitio a `CORS_ORIGINS` del backend.
+El workflow `.github/workflows/deploy-pages.yml` compila Angular con la ruta base `/FRONTEND-RETO-3/` y publica `dist/violetta-frontend/browser` al hacer `push` a `main`. La URL del sitio es `https://daniloerazo07.github.io/FRONTEND-RETO-3/`. El backend continúa en Render; configura `CORS_ORIGINS` con `https://daniloerazo07.github.io` y conserva el origen de Render mientras siga activo como respaldo. El workflow incluye un `404.html` para las rutas de Angular.

@@ -7,6 +7,7 @@ import { CatalogService } from '../../models/catalog.service';
 import { CustomerService } from '../../models/customer.service';
 import { Address, DestinationsMap } from '../../models/domain.model';
 import { formatMoney, todayIso } from '../../models/format.util';
+import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-validation.util';
 
 @Component({
   selector: 'app-checkout-page',
@@ -168,6 +169,43 @@ import { formatMoney, todayIso } from '../../models/format.util';
                   }
 
                   <p class="small text-muted mt-3 mb-3">Pago simulado con tarjeta para la demostración académica.</p>
+                  <h3 class="h6 mb-2">Datos de tarjeta de demostración</h3>
+                  <div class="alert alert-info py-2 small" role="note">
+                    Usa datos ficticios. No escribas una tarjeta real: estos campos solo se validan en el navegador y nunca se envían ni se guardan.
+                  </div>
+                  <div class="row g-3 mb-3">
+                    <div class="col-12">
+                      <label class="form-label" for="card-number">Número de tarjeta</label>
+                      <input id="card-number" class="form-control" type="text" inputmode="numeric" autocomplete="off" maxlength="23"
+                        placeholder="4242 4242 4242 4242" formControlName="cardNumber">
+                      @if (checkoutForm.controls.cardNumber.touched && checkoutForm.controls.cardNumber.invalid) {
+                        <small class="text-danger">Ingresa un número ficticio válido de 13 a 19 dígitos.</small>
+                      }
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="card-holder">Titular</label>
+                      <input id="card-holder" class="form-control" type="text" autocomplete="off" maxlength="80" formControlName="cardHolder">
+                      @if (checkoutForm.controls.cardHolder.touched && checkoutForm.controls.cardHolder.invalid) {
+                        <small class="text-danger">Ingresa el nombre del titular.</small>
+                      }
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label" for="card-expiry">Expiración MM/AA</label>
+                      <input id="card-expiry" class="form-control" type="text" inputmode="numeric" autocomplete="off" maxlength="5"
+                        placeholder="12/30" formControlName="cardExpiry">
+                      @if (checkoutForm.controls.cardExpiry.touched && checkoutForm.controls.cardExpiry.invalid) {
+                        <small class="text-danger">Usa un mes vigente en formato MM/AA.</small>
+                      }
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label" for="card-cvv">CVV ficticio</label>
+                      <input id="card-cvv" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="4" formControlName="cardCvv">
+                      @if (checkoutForm.controls.cardCvv.touched && checkoutForm.controls.cardCvv.invalid) {
+                        <small class="text-danger">Usa 3 o 4 dígitos de demostración.</small>
+                      }
+                    </div>
+                  </div>
+                  <p class="small text-muted mt-3 mb-3">El pago es simulado; el servidor no procesa ni almacena datos de tarjeta.</p>
                   <button type="submit" class="btn btn-violetta btn-lg w-100" [disabled]="submitting()">
                     {{ submitting() ? 'Procesando pago simulado…' : 'Pagar ' + money(cart.cart().total) }}
                   </button>
@@ -214,7 +252,7 @@ export class CheckoutPageComponent implements OnInit {
 
   readonly minDate = todayIso();
   readonly addresses = signal<Address[]>([]);
-  readonly slots = signal<string[]>(['MANANA', 'TARDE', 'NOCHE']);
+  readonly slots = signal<string[]>([]);
   readonly destinations = signal<DestinationsMap>({});
   readonly provinces = signal<string[]>([]);
   readonly cities = signal<string[]>([]);
@@ -235,7 +273,11 @@ export class CheckoutPageComponent implements OnInit {
     direccionId: ['', Validators.required],
     nombreDestinatario: ['', [Validators.required, Validators.maxLength(100)]],
     telefonoDestinatario: ['', [Validators.required, Validators.maxLength(15)]],
-    observacion: ['', Validators.maxLength(500)]
+    observacion: ['', Validators.maxLength(500)],
+    cardNumber: ['', [Validators.required, cardNumberValidator]],
+    cardHolder: ['', [Validators.required, Validators.maxLength(80), Validators.pattern(/^[\p{L} .'-]+$/u)]],
+    cardExpiry: ['', [Validators.required, cardExpiryValidator]],
+    cardCvv: ['', [Validators.required, Validators.pattern(/^\d{3,4}$/)]]
   });
 
   readonly addressForm = this.fb.nonNullable.group({
@@ -304,7 +346,7 @@ export class CheckoutPageComponent implements OnInit {
   async submitOrder(): Promise<void> {
     if (this.checkoutForm.invalid) {
       this.checkoutForm.markAllAsTouched();
-      this.errorMessage.set('Revisa los datos de entrega obligatorios.');
+      this.errorMessage.set('Revisa los datos de entrega y los campos de tarjeta ficticia.');
       return;
     }
     this.submitting.set(true);
@@ -336,6 +378,7 @@ export class CheckoutPageComponent implements OnInit {
         this.idempotencyKey
       );
       this.confirmedOrderId.set(order.id);
+      this.checkoutForm.patchValue({ cardNumber: '', cardHolder: '', cardExpiry: '', cardCvv: '' });
       this.idempotencyKey = '';
       this.dedications = {};
       this.cart.reset();

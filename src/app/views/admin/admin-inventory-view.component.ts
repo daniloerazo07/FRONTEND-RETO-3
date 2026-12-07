@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   ComponentStock,
@@ -182,17 +182,20 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
             <div class="col-md-3"><input class="form-control form-control-sm" [(ngModel)]="newComp.nombre" placeholder="Nombre" maxlength="80"></div>
             <div class="col-md-2">
               <select class="form-select form-select-sm" [(ngModel)]="newComp.tipo">
+                <option value="">Selecciona tipo</option>
                 @for (t of config?.tiposComponente ?? []; track t) { <option [value]="t">{{ t }}</option> }
               </select>
             </div>
             <div class="col-md-2">
               <select class="form-select form-select-sm" [(ngModel)]="newComp.unidad">
+                <option value="">Selecciona unidad</option>
                 @for (u of config?.unidades ?? []; track u) { <option [value]="u">{{ u }}</option> }
               </select>
             </div>
             <div class="col-md-1">
               <select class="form-select form-select-sm" [(ngModel)]="newComp.perecible">
-                <option value="S">S</option><option value="N">N</option>
+                <option value="">Selecciona</option>
+                @for (item of config?.perecible ?? []; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
               </select>
             </div>
             <div class="col-md-2"><input type="number" min="0" class="form-control form-control-sm" [(ngModel)]="newComp.stockMinimo" placeholder="Mín."></div>
@@ -206,7 +209,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     }
   `
 })
-export class AdminInventoryViewComponent {
+export class AdminInventoryViewComponent implements OnChanges {
   @Input() components: ComponentStock[] = [];
   @Input() lots: Lot[] = [];
   @Input() movements: InventoryMovement[] = [];
@@ -222,13 +225,21 @@ export class AdminInventoryViewComponent {
   @Output() noteMovement = new EventEmitter<{ id: number; observacion: string }>();
   @Output() createComponent = new EventEmitter<Record<string, unknown>>();
 
-  adjust = { loteId: '', tipo: 'DETERIORO', cantidad: 1, motivo: '' };
-  newComp = { id: '', nombre: '', tipo: 'FLOR', unidad: 'TALLO', perecible: 'S', stockMinimo: 10, estado: 'A' };
+  adjust = { loteId: '', tipo: '', cantidad: 1, motivo: '' };
+  newComp = { id: '', nombre: '', tipo: '', unidad: '', perecible: '', stockMinimo: 10 };
   lotNotes: Record<string, string | undefined> = {};
   moveNotes: Record<number, string | undefined> = {};
 
   date = formatDateTime;
   calendar = formatCalendarDate;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['config'] || !this.config) return;
+    this.adjust.tipo ||= this.config.ajustes[0] ?? '';
+    this.newComp.tipo ||= this.config.tiposComponente[0] ?? '';
+    this.newComp.unidad ||= this.config.unidades[0] ?? '';
+    this.newComp.perecible ||= this.config.perecible[0]?.[0] ?? '';
+  }
 
   joinNames(list: { nombre: string }[]): string {
     return list.length ? list.map(i => i.nombre).join(', ') : 'Ninguno';
