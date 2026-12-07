@@ -25,17 +25,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     headers['X-Violetta-Request'] = '1';
   }
 
-  const token = auth.getToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const cloned = req.clone({ setHeaders: headers });
+  const cloned = req.clone({ setHeaders: headers, withCredentials: true });
 
   return next(cloned).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse) {
-        const isAuthEndpoint = req.url.includes('/auth/login') || req.url.includes('/auth/register') || req.url.includes('/auth/me');
+        const isAuthEndpoint = req.url.includes('/auth/login') || req.url.includes('/auth/register') || req.url.includes('/auth/me') || req.url.includes('/auth/logout');
         if (error.status === 401 && !isAuthEndpoint) {
           auth.handleSessionExpired();
           cart.reset();

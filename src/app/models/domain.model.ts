@@ -12,7 +12,6 @@ export interface User {
 }
 
 export interface AuthResponse {
-  token: string;
   usuario: User;
   expiraEn: number;
 }

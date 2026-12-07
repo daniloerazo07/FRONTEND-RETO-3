@@ -4,97 +4,62 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
-function makeJwt(payload: Record<string, unknown>): string {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const body = btoa(JSON.stringify(payload));
-  return `${header}.${body}.signature`;
-}
+const user = {
+  id: '0912345678', nombre: 'Ana', apellido: 'Pérez', correo: 'ana@violetta.example',
+  telefono: null, estado: 'ACTIVO' as const, roles: ['CLI' as const], rol: 'user' as const
+};
 
-describe('AuthService (JWT)', () => {
+describe('AuthService (cookie session)', () => {
   let service: AuthService;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
-    localStorage.clear();
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()]
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     service = TestBed.inject(AuthService);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    httpMock.verify();
-    localStorage.clear();
-  });
+  afterEach(() => httpMock.verify());
 
-  it('almacena el token JWT y roles al iniciar sesión', async () => {
-    const token = makeJwt({ sub: '0912345678', roles: ['CLI'], exp: Math.floor(Date.now() / 1000) + 3600 });
-    const promise = service.login({ correo: 'ana@violetta.example', password: 'Password123' });
-
+  it('inicia sesión y conserva el usuario en memoria, sin exponer el token', async () => {
+    const promise = service.login({ correo: user.correo, password: 'Password123' });
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`);
     expect(req.request.method).toBe('POST');
-    req.flush({
-      token,
-      expiraEn: 28800,
-      usuario: {
-        id: '0912345678',
-        nombre: 'Ana',
-        apellido: 'Pérez',
-        correo: 'ana@violetta.example',
-        telefono: null,
-        estado: 'ACTIVO',
-        roles: ['CLI'],
-        rol: 'user'
-      }
-    });
+    req.flush({ usuario: user, expiraEn: 28800 });
 
-    const user = await promise;
-    expect(user.nombre).toBe('Ana');
+    expect(await promise).toEqual(user);
     expect(service.isAuthenticated()).toBe(true);
     expect(service.canShop()).toBe(true);
     expect(service.isAdmin()).toBe(false);
-    expect(localStorage.getItem('violetta_jwt_token')).toBe(token);
+    expect(Object.keys(req.request.body)).toEqual(['correo', 'password']);
   });
 
-  it('descarta automáticamente un JWT expirado al restaurar sesión', async () => {
-    const expired = makeJwt({ sub: '0912345678', exp: Math.floor(Date.now() / 1000) - 60 });
-    localStorage.setItem('violetta_jwt_token', expired);
+  it('restaura la sesión consultando /auth/me después de recargar', async () => {
+    const promise = service.restoreSession();
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/auth/me`);
+    req.flush({ usuario: user });
+    await promise;
+    expect(service.user()).toEqual(user);
+    expect(service.isAuthenticated()).toBe(true);
+  });
 
-    await service.restoreSession();
-
+  it('limpia la sesión si /auth/me rechaza la cookie', async () => {
+    const promise = service.restoreSession();
+    httpMock.expectOne(`${environment.apiBaseUrl}/auth/me`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    await promise;
     expect(service.isAuthenticated()).toBe(false);
-    expect(service.getToken()).toBeNull();
-    expect(localStorage.getItem('violetta_jwt_token')).toBeNull();
   });
 
-  it('limpia el estado y token al cerrar sesión', async () => {
-    const token = makeJwt({ sub: '0000000001', exp: Math.floor(Date.now() / 1000) + 3600 });
-    const loginPromise = service.login({ correo: 'admin@violetta.example', password: 'Password123' });
-    httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`).flush({
-      token,
-      expiraEn: 28800,
-      usuario: {
-        id: '0000000001',
-        nombre: 'Admin',
-        apellido: 'Violetta',
-        correo: 'admin@violetta.example',
-        telefono: null,
-        estado: 'ACTIVO',
-        roles: ['ADM'],
-        rol: 'admin'
-      }
-    });
+  it('revoca la sesión en el servidor al cerrar sesión', async () => {
+    const loginPromise = service.login({ correo: user.correo, password: 'Password123' });
+    httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`).flush({ usuario: user, expiraEn: 28800 });
     await loginPromise;
-    expect(service.isAdmin()).toBe(true);
 
-    const logoutPromise = service.logout();
-    const logoutReq = httpMock.expectOne(`${environment.apiBaseUrl}/auth/logout`);
-    expect(logoutReq.request.method).toBe('POST');
-    logoutReq.flush(null);
-    await logoutPromise;
-
+    const promise = service.logout();
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/auth/logout`);
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
+    await promise;
     expect(service.isAuthenticated()).toBe(false);
-    expect(service.getToken()).toBeNull();
   });
 });
