@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ApiService } from './api.service';
 import {
   AdminSummary,
+  BusinessSettings,
   ComponentStock,
   InventoryMovement,
   Invoice,
@@ -29,6 +30,14 @@ export class AdminService {
 
   getSummary(): Promise<AdminSummary> {
     return this.api.get<{ data: AdminSummary }>('/admin/resumen').then(res => res.data);
+  }
+
+  getBusinessSettings(): Promise<BusinessSettings> {
+    return this.api.get<{ data: BusinessSettings }>('/admin/configuracion-comercial').then(res => res.data);
+  }
+
+  updateBusinessSettings(settings: BusinessSettings): Promise<BusinessSettings> {
+    return this.api.put<{ data: BusinessSettings }>('/admin/configuracion-comercial', settings).then(res => res.data);
   }
 
   getAdminProducts(): Promise<Product[]> {
@@ -139,8 +148,8 @@ export class AdminService {
     return this.api.delete<void>(`/proveedores/${encodeURIComponent(id)}`);
   }
 
-  listPurchases(page = 1, limit = 12): Promise<PagedResponse<Purchase>> {
-    return this.api.get<PagedResponse<Purchase>>(`/compras?limit=${limit}&page=${page}`);
+  listPurchases(): Promise<Purchase[]> {
+    return this.api.allPages<Purchase>('/compras');
   }
 
   createPurchase(body: Record<string, unknown>): Promise<Purchase> {
@@ -151,20 +160,20 @@ export class AdminService {
     return this.api.patch<{ data: Purchase }>(`/compras/${encodeURIComponent(id)}`, body).then(res => res.data);
   }
 
-  listDeliveries(page = 1, limit = 12): Promise<PagedResponse<OrderDelivery>> {
-    return this.api.get<PagedResponse<OrderDelivery>>(`/entregas?limit=${limit}&page=${page}`);
+  listDeliveries(): Promise<OrderDelivery[]> {
+    return this.api.allPages<OrderDelivery>('/entregas');
   }
 
-  listInvoices(page = 1, limit = 12): Promise<PagedResponse<Invoice>> {
-    return this.api.get<PagedResponse<Invoice>>(`/facturas?limit=${limit}&page=${page}`);
+  listInvoices(): Promise<Invoice[]> {
+    return this.api.allPages<Invoice>('/facturas');
   }
 
   annulInvoice(id: string): Promise<Invoice> {
     return this.api.patch<{ data: Invoice }>(`/facturas/${encodeURIComponent(id)}/anular`, {}).then(res => res.data);
   }
 
-  listUsers(page = 1, limit = 12): Promise<PagedResponse<User>> {
-    return this.api.get<PagedResponse<User>>(`/admin/usuarios?limit=${limit}&page=${page}`);
+  listUsers(): Promise<User[]> {
+    return this.api.allPages<User>('/admin/usuarios');
   }
 
   listRoles(): Promise<Role[]> {

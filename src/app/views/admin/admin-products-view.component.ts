@@ -10,34 +10,6 @@ import { formatMoney } from '../../models/format.util';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isAdmin) {
-      <div class="card mb-3 shadow-sm">
-        <div class="card-header bg-white"><strong>Ocasiones del catálogo</strong></div>
-        <div class="card-body">
-          <p class="small text-muted">Agrega una ocasión una sola vez. Después aparecerá como opción al clasificar los arreglos y en los filtros de la tienda.</p>
-          <div class="row g-2 align-items-end">
-            <div class="col-md-4">
-              <label class="form-label small" for="new-occasion-name">Nombre de la ocasión</label>
-              <input id="new-occasion-name" class="form-control form-control-sm" [(ngModel)]="newOccasion.nombre"
-                maxlength="60" placeholder="Ej.: Graduación">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small" for="new-occasion-detail">Descripción para la tienda (opcional)</label>
-              <input id="new-occasion-detail" class="form-control form-control-sm" [(ngModel)]="newOccasion.detalle"
-                maxlength="120" placeholder="Ej.: Flores para celebrar un logro">
-            </div>
-            <div class="col-md-2">
-              <button type="button" class="btn btn-sm btn-leaf w-100" [disabled]="busy || newOccasion.nombre.trim().length < 2"
-                (click)="submitOccasion()">
-                Agregar ocasión
-              </button>
-            </div>
-          </div>
-          <div class="small mt-2"><strong>Ocasiones disponibles:</strong>
-            {{ occasionNames() || 'Todavía no hay ocasiones.' }}
-          </div>
-        </div>
-      </div>
-
       <div class="card mb-4 shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
           <strong>Crear arreglo</strong>
@@ -131,6 +103,41 @@ import { formatMoney } from '../../models/format.util';
             </button>
           </div>
         }
+      </div>
+
+      <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+          <strong>Ocasiones del catálogo</strong>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showOccasionForm = !showOccasionForm">
+            {{ showOccasionForm ? 'Cerrar' : '+ Nueva ocasión' }}
+          </button>
+        </div>
+        <div class="card-body">
+          <p class="small text-muted">Agrega una ocasión una sola vez. Después aparecerá como opción al clasificar los arreglos y en los filtros de la tienda.</p>
+          @if (showOccasionForm) {
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4">
+                <label class="form-label small" for="new-occasion-name">Nombre de la ocasión</label>
+                <input id="new-occasion-name" class="form-control form-control-sm" [(ngModel)]="newOccasion.nombre"
+                  maxlength="60" placeholder="Ej.: Graduación">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small" for="new-occasion-detail">Descripción para la tienda (opcional)</label>
+                <input id="new-occasion-detail" class="form-control form-control-sm" [(ngModel)]="newOccasion.detalle"
+                  maxlength="120" placeholder="Ej.: Flores para celebrar un logro">
+              </div>
+              <div class="col-md-2">
+                <button type="button" class="btn btn-sm btn-leaf w-100" [disabled]="busy || newOccasion.nombre.trim().length < 2"
+                  (click)="submitOccasion()">
+                  Agregar ocasión
+                </button>
+              </div>
+            </div>
+          }
+          <div class="small mt-2"><strong>Ocasiones disponibles:</strong>
+            {{ occasionNames() || 'Todavía no hay ocasiones.' }}
+          </div>
+        </div>
       </div>
     }
 
@@ -269,6 +276,7 @@ export class AdminProductsViewComponent {
   @Output() deactivateProduct = new EventEmitter<string>();
 
   showCreate = false;
+  showOccasionForm = false;
   newOccasion = { nombre: '', detalle: '' };
   openId = '';
   newProd = { nombre: '', descripcion: '', imagen: '', estado: 'A' };

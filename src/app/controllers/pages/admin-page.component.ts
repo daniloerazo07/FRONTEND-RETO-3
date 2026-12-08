@@ -1,10 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../models/admin.service';
 import { AuthService } from '../../models/auth.service';
 import { CatalogService } from '../../models/catalog.service';
 import { CustomerService } from '../../models/customer.service';
 import {
   AdminSummary,
+  BusinessSettings,
   ComponentStock,
   DestinationsMap,
   InventoryMovement,
@@ -49,6 +51,7 @@ const STAFF_TABS: TabItem[] = [
   selector: 'app-admin-page',
   standalone: true,
   imports: [
+    FormsModule,
     OrderCardViewComponent,
     AdminProductsViewComponent,
     AdminInventoryViewComponent,
@@ -196,6 +199,34 @@ const STAFF_TABS: TabItem[] = [
             />
           }
 
+          @case ('configuracion') {
+            <div class="card shadow-sm">
+              <div class="card-header bg-white"><strong>Configuración comercial</strong></div>
+              <div class="card-body">
+                <p class="small text-muted">Estos valores se guardan en la base de datos. El IVA se usa en los comprobantes nuevos; el envío se aplica a los carritos y pedidos nuevos.</p>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label" for="business-vat">IVA (%)</label>
+                    <input id="business-vat" type="number" min="0" max="100" step="0.01"
+                      class="form-control" [(ngModel)]="businessSettingsDraft.ivaPorcentaje">
+                    <div class="form-text">Porcentaje entre 0 y 100, con hasta dos decimales.</div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="business-delivery">Tarifa de envío (USD)</label>
+                    <input id="business-delivery" type="number" min="0" max="99999" step="0.01"
+                      class="form-control" [(ngModel)]="businessSettingsDraft.deliveryFee">
+                    <div class="form-text">Importe aplicado al confirmar nuevos pedidos con envío.</div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-violetta mt-3"
+                  [disabled]="busy() || !businessSettingsValid()"
+                  (click)="onSaveBusinessSettings()">
+                  Guardar configuración
+                </button>
+              </div>
+            </div>
+          }
+
           @case ('usuarios') {
             <app-admin-users-tables-view
               section="usuarios"
@@ -254,6 +285,7 @@ export class AdminPageComponent implements OnInit {
   readonly users = signal<User[]>([]);
   readonly rolesCatalog = signal<Role[]>([]);
   readonly destinations = signal<DestinationsMap>({});
+  businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0, deliveryFee: 3.5 };
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
   readonly orderProduction = signal<Record<string, ProductionOrder | undefined>>({});
@@ -303,6 +335,15 @@ export class AdminPageComponent implements OnInit {
   onUpdateUserState = (e: { id: string; estado: string }) => this.runMutation(() => this.admin.updateUserState(e.id, e.estado));
   onCreateCity = (e: { provincia: string; ciudad: string }) => this.runMutation(() => this.admin.createCity(e.provincia, e.ciudad));
   onCreateProvince = (provincia: string) => this.runMutation(() => this.admin.createProvince(provincia));
+  onSaveBusinessSettings = () => this.runMutation(() => this.admin.updateBusinessSettings(this.businessSettingsDraft));
+
+  businessSettingsValid(): boolean {
+    const validDecimal = (value: number, max: number) => Number.isFinite(value)
+      && value >= 0 && value <= max
+      && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8;
+    return validDecimal(this.businessSettingsDraft.ivaPorcentaje, 100)
+      && validDecimal(this.businessSettingsDraft.deliveryFee, 99999);
+  }
 
   async runMutation(action: () => Promise<unknown>): Promise<void> {
     this.busy.set(true);
@@ -349,6 +390,7 @@ export class AdminPageComponent implements OnInit {
       if (this.auth.isAdmin()) {
         this.tabs.set([
           ...STAFF_TABS,
+          { key: 'configuracion', label: 'Configuración comercial' },
           { key: 'usuarios', label: 'Usuarios y roles' },
           { key: 'ciudades', label: 'Zonas de entrega' }
         ]);
@@ -408,28 +450,31 @@ export class AdminPageComponent implements OnInit {
           break;
         }
         case 'compras': {
-          const [pRes, vendors, comps] = await Promise.all([
-            this.admin.listPurchases(this.page()),
+          const [purchases, vendors, comps] = await Promise.all([
+            this.admin.listPurchases(),
             this.admin.getVendors(),
             this.admin.getComponents()
           ]);
-          this.purchases.set(pRes.data);
+          this.purchases.set(purchases);
           this.vendors.set(vendors);
           this.components.set(comps);
           break;
         }
         case 'entregas':
-          this.deliveries.set((await this.admin.listDeliveries(this.page())).data);
+          this.deliveries.set(await this.admin.listDeliveries());
           break;
         case 'facturas':
-          this.invoices.set((await this.admin.listInvoices(this.page())).data);
+          this.invoices.set(await this.admin.listInvoices());
+          break;
+        case 'configuracion':
+          this.businessSettingsDraft = await this.admin.getBusinessSettings();
           break;
         case 'usuarios': {
-          const [uRes, roles] = await Promise.all([
-            this.admin.listUsers(this.page()),
+          const [users, roles] = await Promise.all([
+            this.admin.listUsers(),
             this.admin.listRoles()
           ]);
-          this.users.set(uRes.data);
+          this.users.set(users);
           this.rolesCatalog.set(roles);
           break;
         }

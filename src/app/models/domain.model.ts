@@ -68,6 +68,11 @@ export interface OptionsConfig {
   ajustes: string[];
 }
 
+export interface BusinessSettings {
+  ivaPorcentaje: number;
+  deliveryFee: number;
+}
+
 export interface CartItem {
   producto: Product;
   cantidad: number;

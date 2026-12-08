@@ -41,7 +41,26 @@ import {
         </div>
       </div>
 
-      @for (u of users; track u.id) {
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h3 class="h6 mb-0">Consultar usuarios</h3>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showUserFilter = !showUserFilter">
+          {{ showUserFilter ? 'Cerrar consulta' : 'Consultar registros' }}
+        </button>
+      </div>
+      @if (showUserFilter) {
+        <div class="card card-body p-3 mb-3">
+          <label class="form-label small" for="user-query">Filtrar por nombre, correo, cédula, estado o rol</label>
+          <div class="input-group input-group-sm">
+            <input id="user-query" class="form-control" [(ngModel)]="userQuery" (keyup.enter)="applyUserFilter()">
+            <button type="button" class="btn btn-violetta" (click)="applyUserFilter()">Buscar</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="clearUserFilter()">Limpiar</button>
+          </div>
+        </div>
+      }
+      @if (!filteredUsers().length) {
+        <div class="alert alert-light border">No hay usuarios que coincidan con el filtro.</div>
+      }
+      @for (u of filteredUsers(); track u.id) {
         <div class="card mb-2 shadow-sm">
           <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
@@ -118,12 +137,31 @@ import {
         </div>
       </div>
 
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h3 class="h6 mb-0">Consultar zonas de entrega</h3>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showCityFilter = !showCityFilter">
+          {{ showCityFilter ? 'Cerrar consulta' : 'Consultar registros' }}
+        </button>
+      </div>
+      @if (showCityFilter) {
+        <div class="card card-body p-3 mb-3">
+          <label class="form-label small" for="city-query">Filtrar por provincia o ciudad</label>
+          <div class="input-group input-group-sm">
+            <input id="city-query" class="form-control" [(ngModel)]="cityQuery" (keyup.enter)="applyCityFilter()">
+            <button type="button" class="btn btn-violetta" (click)="applyCityFilter()">Buscar</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="clearCityFilter()">Limpiar</button>
+          </div>
+        </div>
+      }
       <div class="table-responsive">
         <table class="table table-sm table-bordered bg-white">
           <thead class="table-light"><tr><th>Provincia</th><th>Ciudades disponibles</th></tr></thead>
           <tbody>
-            @for (p of provinces(); track p) {
-              <tr><td>{{ p }}</td><td>{{ destinations[p].join(', ') }}</td></tr>
+            @for (entry of filteredDestinations(); track entry.province) {
+              <tr><td>{{ entry.province }}</td><td>{{ entry.cities.join(', ') }}</td></tr>
+            }
+            @if (!filteredDestinations().length) {
+              <tr><td colspan="2" class="text-center text-muted">No hay zonas que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
@@ -151,9 +189,42 @@ export class AdminUsersTablesViewComponent {
   userRolesDraft: Record<string, Set<RoleCode>> = {};
   newCity = { provincia: '', ciudad: '' };
   newProvince = '';
+  showUserFilter = false;
+  showCityFilter = false;
+  userQuery = '';
+  userFilter = '';
+  cityQuery = '';
+  cityFilter = '';
 
   provinces(): string[] {
     return Object.keys(this.destinations).sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  filteredUsers(): User[] {
+    return this.users.filter(user => this.matches(this.userFilter, [
+      user.id, user.nombre, user.apellido, user.correo, user.estado, ...user.roles
+    ]));
+  }
+
+  filteredDestinations(): { province: string; cities: string[] }[] {
+    return Object.entries(this.destinations)
+      .map(([province, cities]) => ({ province, cities }))
+      .filter(entry => this.matches(this.cityFilter, [entry.province, ...entry.cities]))
+      .sort((a, b) => a.province.localeCompare(b.province, 'es'));
+  }
+
+  applyUserFilter(): void { this.userFilter = this.userQuery; }
+  clearUserFilter(): void { this.userQuery = ''; this.userFilter = ''; }
+  applyCityFilter(): void { this.cityFilter = this.cityQuery; }
+  clearCityFilter(): void { this.cityQuery = ''; this.cityFilter = ''; }
+
+  private matches(query: string, values: unknown[]): boolean {
+    const normalizedQuery = this.normalize(query);
+    return !normalizedQuery || values.some(value => this.normalize(String(value ?? '')).includes(normalizedQuery));
+  }
+
+  private normalize(value: string): string {
+    return value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
   }
 
   toggleRole(set: Set<RoleCode>, role: RoleCode): void {

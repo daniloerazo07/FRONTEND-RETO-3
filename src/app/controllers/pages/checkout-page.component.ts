@@ -438,6 +438,7 @@ export class CheckoutPageComponent implements OnInit {
 
   private async loadInitialData(): Promise<void> {
     try {
+      await this.cart.loadCart();
       const [options, destinations] = await Promise.all([
         this.catalog.loadOptions(),
         this.customer.getDestinations()
@@ -450,7 +451,7 @@ export class CheckoutPageComponent implements OnInit {
       this.provinces.set(Object.keys(destinations).sort((a, b) => a.localeCompare(b, 'es')));
       await this.loadAddresses();
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Error al cargar datos de entrega.');
+      this.errorMessage.set(error instanceof Error ? error.message : 'No se pudieron cargar los datos del pedido.');
     }
   }
 
