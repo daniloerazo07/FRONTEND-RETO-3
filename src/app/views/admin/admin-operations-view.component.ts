@@ -32,28 +32,51 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
         </div>
       </div>
 
-      <div class="card mb-3 shadow-sm">
-        <div class="card-body">
-          <div class="row g-2 align-items-end">
-            <div class="col-md-7">
-              <label class="form-label small" for="vendor-search">Buscar proveedor por nombre</label>
-              <input id="vendor-search" class="form-control form-control-sm" [(ngModel)]="vendorSearch"
-                placeholder="Escribe la razón social">
+      <details class="record-query mb-3">
+        <summary>Consultar registros de proveedor</summary>
+        <details class="record-query__filter">
+          <summary>Filtrar registros</summary>
+          <div class="record-query__content">
+            <div class="row g-3">
+              <div class="col-md-6 col-lg-4">
+                <label class="form-label small" for="vendor-filter-id">Proveedor</label>
+                <select id="vendor-filter-id" class="form-select" [(ngModel)]="vendorFilterDraft.proveedorId">
+                  <option value="">Todos los proveedores</option>
+                  @for (vendor of vendors; track vendor.id) {
+                    <option [value]="vendor.id">{{ vendor.razonSocial }} · {{ vendor.id }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-4">
+                <label class="form-label small" for="vendor-filter-tenure">Antigüedad comercial</label>
+                <select id="vendor-filter-tenure" class="form-select" [(ngModel)]="vendorFilterDraft.antiguedad">
+                  <option value="TODOS">Todas las antigüedades</option>
+                  <option value="MAS_TRES">3 años o más</option>
+                  <option value="UNO_TRES">De 1 a menos de 3 años</option>
+                  <option value="MENOS_UNO">Menos de 1 año</option>
+                  <option value="SIN_COMPRAS">Sin compras registradas</option>
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-4">
+                <label class="form-label small" for="vendor-filter-state">Estado</label>
+                <select id="vendor-filter-state" class="form-select" [(ngModel)]="vendorFilterDraft.estado">
+                  <option value="">Todos los estados</option>
+                  <option value="A">Activo</option>
+                  <option value="I">Inactivo</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <p class="form-text">La antigüedad se calcula desde la primera compra registrada.</p>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-violetta" (click)="applyVendorFilter()">Buscar registros</button>
+                  <button type="button" class="btn btn-outline-secondary" (click)="clearVendorFilter()">Limpiar filtros</button>
+                </div>
+              </div>
             </div>
-            <div class="col-md-5">
-              <label class="form-label small" for="vendor-age-filter">Antigüedad</label>
-              <select id="vendor-age-filter" class="form-select form-select-sm" [(ngModel)]="vendorAgeFilter">
-                <option value="TODOS">Todas las antigüedades</option>
-                <option value="MAS_TRES">Más de 3 años</option>
-                <option value="UNO_TRES">De 1 a 3 años</option>
-                <option value="MENOS_UNO">Menos de 1 año</option>
-                <option value="SIN_COMPRAS">Sin compras registradas</option>
-              </select>
-            </div>
+            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredVendors().length) }}</p>
           </div>
-          <div class="form-text">La antigüedad se calcula desde la primera compra registrada.</div>
-        </div>
-      </div>
+        </details>
+      </details>
 
       @if (!filteredVendors().length) {
         <div class="alert alert-light border">No hay proveedores que coincidan con estos filtros.</div>
@@ -157,22 +180,61 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
         </div>
       </div>
 
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h3 class="h6 mb-0">Consultar compras</h3>
-        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showPurchaseFilter = !showPurchaseFilter">
-          {{ showPurchaseFilter ? 'Cerrar consulta' : 'Consultar registros' }}
-        </button>
-      </div>
-      @if (showPurchaseFilter) {
-        <div class="card card-body p-3 mb-3">
-          <label class="form-label small" for="purchase-query">Filtrar por compra, proveedor, documento o componente</label>
-          <div class="input-group input-group-sm">
-            <input id="purchase-query" class="form-control" [(ngModel)]="purchaseQuery" (keyup.enter)="applyPurchaseFilter()">
-            <button type="button" class="btn btn-violetta" (click)="applyPurchaseFilter()">Buscar</button>
-            <button type="button" class="btn btn-outline-secondary" (click)="clearPurchaseFilter()">Limpiar</button>
+      <details class="record-query mb-3">
+        <summary>Consultar registros de compra</summary>
+        <details class="record-query__filter">
+          <summary>Filtrar registros</summary>
+          <div class="record-query__content">
+            <div class="row g-3">
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="purchase-filter-vendor">Proveedor</label>
+                <select id="purchase-filter-vendor" class="form-select" [(ngModel)]="purchaseFilterDraft.proveedorId">
+                  <option value="">Todos los proveedores</option>
+                  @for (vendor of vendors; track vendor.id) {
+                    <option [value]="vendor.id">{{ vendor.razonSocial }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="purchase-filter-component">Componente</label>
+                <select id="purchase-filter-component" class="form-select" [(ngModel)]="purchaseFilterDraft.componenteId">
+                  <option value="">Todos los componentes</option>
+                  @for (component of components; track component.id) {
+                    <option [value]="component.id">{{ component.nombre }} · {{ unitLabel(component.unidad) }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="purchase-filter-state">Estado</label>
+                <select id="purchase-filter-state" class="form-select" [(ngModel)]="purchaseFilterDraft.estado">
+                  <option value="">Todos los estados</option>
+                  <option value="REGISTRADA">Registrada</option>
+                  <option value="ANULADA">Anulada</option>
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="purchase-filter-from">Desde</label>
+                <input id="purchase-filter-from" type="date" class="form-control" [(ngModel)]="purchaseFilterDraft.desde">
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="purchase-filter-to">Hasta</label>
+                <input id="purchase-filter-to" type="date" class="form-control" [(ngModel)]="purchaseFilterDraft.hasta">
+              </div>
+              <div class="col-12">
+                @if (!purchaseDateRangeValid()) {
+                  <p class="small text-danger mb-2">La fecha inicial debe ser anterior o igual a la fecha final.</p>
+                }
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-violetta" [disabled]="!purchaseDateRangeValid()"
+                    (click)="applyPurchaseFilter()">Buscar registros</button>
+                  <button type="button" class="btn btn-outline-secondary" (click)="clearPurchaseFilter()">Limpiar filtros</button>
+                </div>
+              </div>
+            </div>
+            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredPurchases().length) }}</p>
           </div>
-        </div>
-      }
+        </details>
+      </details>
       @if (!filteredPurchases().length) {
         <div class="alert alert-light border">No hay compras que coincidan con el filtro.</div>
       }
@@ -210,22 +272,71 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
     }
 
     @if (section === 'entregas') {
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h3 class="h6 mb-0">Consultar entregas</h3>
-        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showDeliveryFilter = !showDeliveryFilter">
-          {{ showDeliveryFilter ? 'Cerrar consulta' : 'Consultar registros' }}
-        </button>
-      </div>
-      @if (showDeliveryFilter) {
-        <div class="card card-body p-3 mb-3">
-          <label class="form-label small" for="delivery-query">Filtrar por pedido, destinatario, ciudad, fecha o modalidad</label>
-          <div class="input-group input-group-sm">
-            <input id="delivery-query" class="form-control" [(ngModel)]="deliveryQuery" (keyup.enter)="applyDeliveryFilter()">
-            <button type="button" class="btn btn-violetta" (click)="applyDeliveryFilter()">Buscar</button>
-            <button type="button" class="btn btn-outline-secondary" (click)="clearDeliveryFilter()">Limpiar</button>
+      <details class="record-query mb-3">
+        <summary>Consultar registros de entrega</summary>
+        <details class="record-query__filter">
+          <summary>Filtrar registros</summary>
+          <div class="record-query__content">
+            <div class="row g-3">
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="delivery-filter-order">Pedido</label>
+                <select id="delivery-filter-order" class="form-select" [(ngModel)]="deliveryFilterDraft.pedidoId">
+                  <option value="">Todos los pedidos</option>
+                  @for (orderId of deliveryOrderIds(); track orderId) {
+                    <option [value]="orderId">{{ orderId }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="delivery-filter-type">Modalidad</label>
+                <select id="delivery-filter-type" class="form-select" [(ngModel)]="deliveryFilterDraft.tipo">
+                  <option value="">Todas las modalidades</option>
+                  <option value="DOMICILIO">Entrega a domicilio</option>
+                  <option value="RETIRO">Retiro</option>
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="delivery-filter-province">Provincia</label>
+                <select id="delivery-filter-province" class="form-select" [(ngModel)]="deliveryFilterDraft.provincia"
+                  (ngModelChange)="deliveryFilterDraft.ciudad = ''">
+                  <option value="">Todas las provincias</option>
+                  @for (province of deliveryProvinces(); track province) {
+                    <option [value]="province">{{ province }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="delivery-filter-city">Ciudad</label>
+                <select id="delivery-filter-city" class="form-select" [(ngModel)]="deliveryFilterDraft.ciudad">
+                  <option value="">Todas las ciudades</option>
+                  @for (city of deliveryCities(deliveryFilterDraft.provincia); track city) {
+                    <option [value]="city">{{ city }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="delivery-filter-from">Fecha prevista desde</label>
+                <input id="delivery-filter-from" type="date" class="form-control" [(ngModel)]="deliveryFilterDraft.desde">
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="delivery-filter-to">Fecha prevista hasta</label>
+                <input id="delivery-filter-to" type="date" class="form-control" [(ngModel)]="deliveryFilterDraft.hasta">
+              </div>
+              <div class="col-12">
+                @if (!deliveryDateRangeValid()) {
+                  <p class="small text-danger mb-2">La fecha inicial debe ser anterior o igual a la fecha final.</p>
+                }
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-violetta" [disabled]="!deliveryDateRangeValid()"
+                    (click)="applyDeliveryFilter()">Buscar registros</button>
+                  <button type="button" class="btn btn-outline-secondary" (click)="clearDeliveryFilter()">Limpiar filtros</button>
+                </div>
+              </div>
+            </div>
+            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredDeliveries().length) }}</p>
           </div>
-        </div>
-      }
+        </details>
+      </details>
       <div class="table-responsive">
         <table class="table table-sm table-bordered bg-white">
           <thead class="table-light">
@@ -252,22 +363,57 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
     }
 
     @if (section === 'facturas') {
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h3 class="h6 mb-0">Consultar comprobantes</h3>
-        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showInvoiceFilter = !showInvoiceFilter">
-          {{ showInvoiceFilter ? 'Cerrar consulta' : 'Consultar registros' }}
-        </button>
-      </div>
-      @if (showInvoiceFilter) {
-        <div class="card card-body p-3 mb-3">
-          <label class="form-label small" for="invoice-query">Filtrar por comprobante, pedido, cliente o estado</label>
-          <div class="input-group input-group-sm">
-            <input id="invoice-query" class="form-control" [(ngModel)]="invoiceQuery" (keyup.enter)="applyInvoiceFilter()">
-            <button type="button" class="btn btn-violetta" (click)="applyInvoiceFilter()">Buscar</button>
-            <button type="button" class="btn btn-outline-secondary" (click)="clearInvoiceFilter()">Limpiar</button>
+      <details class="record-query mb-3">
+        <summary>Consultar registros de comprobante</summary>
+        <details class="record-query__filter">
+          <summary>Filtrar registros</summary>
+          <div class="record-query__content">
+            <div class="row g-3">
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="invoice-filter-order">Pedido</label>
+                <select id="invoice-filter-order" class="form-select" [(ngModel)]="invoiceFilterDraft.pedidoId">
+                  <option value="">Todos los pedidos</option>
+                  @for (orderId of invoiceOrderIds(); track orderId) {
+                    <option [value]="orderId">{{ orderId }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="invoice-filter-state">Estado</label>
+                <select id="invoice-filter-state" class="form-select" [(ngModel)]="invoiceFilterDraft.estado">
+                  <option value="">Todos los estados</option>
+                  <option value="EMITIDA">Emitida</option>
+                  <option value="ANULADA">Anulada</option>
+                </select>
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="invoice-filter-from">Emitido desde</label>
+                <input id="invoice-filter-from" type="date" class="form-control" [(ngModel)]="invoiceFilterDraft.desde">
+              </div>
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small" for="invoice-filter-to">Emitido hasta</label>
+                <input id="invoice-filter-to" type="date" class="form-control" [(ngModel)]="invoiceFilterDraft.hasta">
+              </div>
+              <div class="col-md-6 col-lg-6">
+                <label class="form-label small" for="invoice-filter-customer">Cliente o identificación</label>
+                <input id="invoice-filter-customer" class="form-control" maxlength="150"
+                  placeholder="Nombre o número de identificación" [(ngModel)]="invoiceFilterDraft.cliente">
+              </div>
+              <div class="col-12">
+                @if (!invoiceDateRangeValid()) {
+                  <p class="small text-danger mb-2">La fecha inicial debe ser anterior o igual a la fecha final.</p>
+                }
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-violetta" [disabled]="!invoiceDateRangeValid()"
+                    (click)="applyInvoiceFilter()">Buscar registros</button>
+                  <button type="button" class="btn btn-outline-secondary" (click)="clearInvoiceFilter()">Limpiar filtros</button>
+                </div>
+              </div>
+            </div>
+            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredInvoices().length) }}</p>
           </div>
-        </div>
-      }
+        </details>
+      </details>
       <div class="table-responsive">
         <table class="table table-sm table-bordered bg-white align-middle">
           <thead class="table-light">
@@ -321,17 +467,14 @@ export class AdminOperationsViewComponent {
   newPurchase = { proveedorId: '', fecha: todayIso(), numeroDocumento: '' };
   purchaseLine = { componenteId: '', loteId: '', cantidad: 1, precioUnitario: 1 };
   vendorCompDraft: Record<string, Set<string>> = {};
-  vendorSearch = '';
-  vendorAgeFilter = 'TODOS';
-  showPurchaseFilter = false;
-  showDeliveryFilter = false;
-  showInvoiceFilter = false;
-  purchaseQuery = '';
-  purchaseFilter = '';
-  deliveryQuery = '';
-  deliveryFilter = '';
-  invoiceQuery = '';
-  invoiceFilter = '';
+  vendorFilterDraft = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
+  vendorFilter = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
+  purchaseFilterDraft = { proveedorId: '', componenteId: '', estado: '', desde: '', hasta: '' };
+  purchaseFilter = { proveedorId: '', componenteId: '', estado: '', desde: '', hasta: '' };
+  deliveryFilterDraft = { pedidoId: '', tipo: '', provincia: '', ciudad: '', desde: '', hasta: '' };
+  deliveryFilter = { pedidoId: '', tipo: '', provincia: '', ciudad: '', desde: '', hasta: '' };
+  invoiceFilterDraft = { pedidoId: '', estado: '', desde: '', hasta: '', cliente: '' };
+  invoiceFilter = { pedidoId: '', estado: '', desde: '', hasta: '', cliente: '' };
 
   money = formatMoney;
   date = formatDateTime;
@@ -350,55 +493,121 @@ export class AdminOperationsViewComponent {
   }
 
   filteredVendors(): Vendor[] {
-    const query = this.vendorSearch.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+    const filter = this.vendorFilter;
     return this.vendors.filter(vendor => {
-      const name = vendor.razonSocial.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-      if (query && !name.includes(query)) return false;
-      if (this.vendorAgeFilter === 'TODOS') return true;
+      if (filter.proveedorId && vendor.id !== filter.proveedorId) return false;
+      if (filter.estado && vendor.estado !== filter.estado) return false;
+      if (filter.antiguedad === 'TODOS') return true;
       const years = this.vendorAgeYears(vendor);
-      if (this.vendorAgeFilter === 'SIN_COMPRAS') return years === null;
+      if (filter.antiguedad === 'SIN_COMPRAS') return years === null;
       if (years === null) return false;
-      if (this.vendorAgeFilter === 'MAS_TRES') return years >= 3;
-      if (this.vendorAgeFilter === 'UNO_TRES') return years >= 1 && years < 3;
+      if (filter.antiguedad === 'MAS_TRES') return years >= 3;
+      if (filter.antiguedad === 'UNO_TRES') return years >= 1 && years < 3;
       return years < 1;
     });
   }
 
   filteredPurchases(): Purchase[] {
-    return this.purchases.filter(purchase => this.matches(this.purchaseFilter, [
-      purchase.id, purchase.proveedor.razonSocial, purchase.fecha, purchase.numeroDocumento,
-      purchase.observacion, purchase.estado,
-      ...purchase.detalleCompraList.flatMap(line => [
-        line.componenteId, line.componente.nombre, ...line.loteList.map(lot => lot.id)
-      ])
-    ]));
+    const filter = this.purchaseFilter;
+    return this.purchases.filter(purchase =>
+      (!filter.proveedorId || purchase.proveedorId === filter.proveedorId) &&
+      (!filter.estado || purchase.estado === filter.estado) &&
+      (!filter.desde || purchase.fecha.slice(0, 10) >= filter.desde) &&
+      (!filter.hasta || purchase.fecha.slice(0, 10) <= filter.hasta) &&
+      (!filter.componenteId || purchase.detalleCompraList.some(line => line.componenteId === filter.componenteId))
+    );
   }
 
   filteredDeliveries(): OrderDelivery[] {
-    return this.deliveries.filter(delivery => this.matches(this.deliveryFilter, [
-      delivery.pedidoId, delivery.fechaProgramada, delivery.tipo, delivery.franja,
-      delivery.nombreDestinatario, delivery.telefonoDestinatario, delivery.provincia,
-      delivery.ciudad, delivery.callePrincipal, delivery.fechaReal
-    ]));
+    const filter = this.deliveryFilter;
+    return this.deliveries.filter(delivery =>
+      (!filter.pedidoId || delivery.pedidoId === filter.pedidoId) &&
+      (!filter.tipo || delivery.tipo === filter.tipo) &&
+      (!filter.provincia || delivery.provincia === filter.provincia) &&
+      (!filter.ciudad || delivery.ciudad === filter.ciudad) &&
+      (!filter.desde || delivery.fechaProgramada.slice(0, 10) >= filter.desde) &&
+      (!filter.hasta || delivery.fechaProgramada.slice(0, 10) <= filter.hasta)
+    );
   }
 
   filteredInvoices(): Invoice[] {
-    return this.invoices.filter(invoice => this.matches(this.invoiceFilter, [
-      invoice.id, invoice.pedidoId, invoice.fecha, invoice.identificacion,
-      invoice.nombreRazonSocial, invoice.direccion, invoice.total, invoice.estado
-    ]));
+    const filter = this.invoiceFilter;
+    const customer = this.normalize(filter.cliente);
+    return this.invoices.filter(invoice =>
+      (!filter.pedidoId || invoice.pedidoId === filter.pedidoId) &&
+      (!filter.estado || invoice.estado === filter.estado) &&
+      (!filter.desde || invoice.fecha.slice(0, 10) >= filter.desde) &&
+      (!filter.hasta || invoice.fecha.slice(0, 10) <= filter.hasta) &&
+      (!customer || this.normalize(`${invoice.nombreRazonSocial} ${invoice.identificacion}`).includes(customer))
+    );
   }
 
-  applyPurchaseFilter(): void { this.purchaseFilter = this.purchaseQuery; }
-  clearPurchaseFilter(): void { this.purchaseQuery = ''; this.purchaseFilter = ''; }
-  applyDeliveryFilter(): void { this.deliveryFilter = this.deliveryQuery; }
-  clearDeliveryFilter(): void { this.deliveryQuery = ''; this.deliveryFilter = ''; }
-  applyInvoiceFilter(): void { this.invoiceFilter = this.invoiceQuery; }
-  clearInvoiceFilter(): void { this.invoiceQuery = ''; this.invoiceFilter = ''; }
+  applyVendorFilter(): void { this.vendorFilter = { ...this.vendorFilterDraft }; }
+  clearVendorFilter(): void {
+    this.vendorFilterDraft = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
+    this.vendorFilter = { ...this.vendorFilterDraft };
+  }
+  applyPurchaseFilter(): void {
+    if (this.purchaseDateRangeValid()) this.purchaseFilter = { ...this.purchaseFilterDraft };
+  }
+  clearPurchaseFilter(): void {
+    this.purchaseFilterDraft = { proveedorId: '', componenteId: '', estado: '', desde: '', hasta: '' };
+    this.purchaseFilter = { ...this.purchaseFilterDraft };
+  }
+  applyDeliveryFilter(): void {
+    if (this.deliveryDateRangeValid()) this.deliveryFilter = { ...this.deliveryFilterDraft };
+  }
+  clearDeliveryFilter(): void {
+    this.deliveryFilterDraft = { pedidoId: '', tipo: '', provincia: '', ciudad: '', desde: '', hasta: '' };
+    this.deliveryFilter = { ...this.deliveryFilterDraft };
+  }
+  applyInvoiceFilter(): void {
+    if (this.invoiceDateRangeValid()) this.invoiceFilter = { ...this.invoiceFilterDraft };
+  }
+  clearInvoiceFilter(): void {
+    this.invoiceFilterDraft = { pedidoId: '', estado: '', desde: '', hasta: '', cliente: '' };
+    this.invoiceFilter = { ...this.invoiceFilterDraft };
+  }
 
-  private matches(query: string, values: unknown[]): boolean {
-    const normalizedQuery = this.normalize(query);
-    return !normalizedQuery || values.some(value => this.normalize(String(value ?? '')).includes(normalizedQuery));
+  deliveryOrderIds(): string[] {
+    return [...new Set(this.deliveries.map(delivery => delivery.pedidoId).filter((id): id is string => !!id))]
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  deliveryProvinces(): string[] {
+    return [...new Set(this.deliveries.map(delivery => delivery.provincia).filter((value): value is string => !!value))]
+      .sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  deliveryCities(province: string): string[] {
+    return [...new Set(this.deliveries
+      .filter(delivery => !province || delivery.provincia === province)
+      .map(delivery => delivery.ciudad)
+      .filter((value): value is string => !!value))]
+      .sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  invoiceOrderIds(): string[] {
+    return [...new Set(this.invoices.map(invoice => invoice.pedidoId))].sort((a, b) => a.localeCompare(b));
+  }
+
+  purchaseDateRangeValid(): boolean {
+    return !this.purchaseFilterDraft.desde || !this.purchaseFilterDraft.hasta ||
+      this.purchaseFilterDraft.desde <= this.purchaseFilterDraft.hasta;
+  }
+
+  deliveryDateRangeValid(): boolean {
+    return !this.deliveryFilterDraft.desde || !this.deliveryFilterDraft.hasta ||
+      this.deliveryFilterDraft.desde <= this.deliveryFilterDraft.hasta;
+  }
+
+  invoiceDateRangeValid(): boolean {
+    return !this.invoiceFilterDraft.desde || !this.invoiceFilterDraft.hasta ||
+      this.invoiceFilterDraft.desde <= this.invoiceFilterDraft.hasta;
+  }
+
+  resultSummary(count: number): string {
+    return `${count} ${count === 1 ? 'registro encontrado' : 'registros encontrados'}`;
   }
 
   private normalize(value: string): string {

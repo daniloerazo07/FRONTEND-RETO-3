@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ComponentStock, Lot } from '../../models/domain.model';
+import { ComponentStock, Lot, Purchase } from '../../models/domain.model';
 import { AdminInventoryViewComponent } from './admin-inventory-view.component';
 
 describe('AdminInventoryViewComponent', () => {
@@ -63,5 +63,37 @@ describe('AdminInventoryViewComponent', () => {
 
     component.adjust.cantidad = 1.256;
     expect(component.adjustmentQuantityValid()).toBe(false);
+  });
+
+  it('aplica los filtros de saldos solo al buscar y permite elegir la unidad', () => {
+    component.componentFilterDraft.unidad = 'METRO';
+    expect(component.filteredComponents()).toHaveLength(2);
+
+    component.applyComponentFilter();
+    expect(component.filteredComponents().map(item => item.id)).toEqual(['CINTA']);
+  });
+
+  it('relaciona el filtro de detalle de compra con los lotes recibidos', () => {
+    const purchase: Purchase = {
+      id: 'COMPRA-001',
+      proveedorId: 'PROV-001',
+      fecha: '2025-01-01',
+      numeroDocumento: null,
+      observacion: null,
+      estado: 'REGISTRADA',
+      proveedor: { id: 'PROV-001', razonSocial: 'Proveedor de prueba' },
+      detalleCompraList: [{
+        componenteId: 'CINTA',
+        cantidad: 10,
+        precioUnitario: 1,
+        componente: { nombre: 'Cinta' },
+        loteList: [{ id: 'LOT-CINTA', cantidadRecibida: 10 }]
+      }]
+    };
+    component.purchases = [purchase];
+    component.lotFilterDraft.detalleCompra = component.purchaseDetailOptions()[0].key;
+    component.applyLotFilter();
+
+    expect(component.filteredLots().map(item => item.id)).toEqual(['LOT-CINTA']);
   });
 });

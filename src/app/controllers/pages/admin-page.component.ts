@@ -147,6 +147,7 @@ const STAFF_TABS: TabItem[] = [
             <app-admin-inventory-view
               [components]="components()"
               [lots]="lots()"
+              [purchases]="purchases()"
               [movements]="movements()"
               [reservations]="reservations()"
               [alerts]="alerts()"
@@ -426,18 +427,20 @@ export class AdminPageComponent implements OnInit {
           break;
         case 'inventario': {
           await this.admin.processExpirations();
-          const [comps, lots, moves, resv, alerts] = await Promise.all([
+          const [comps, lots, moves, resv, alerts, purchases] = await Promise.all([
             this.admin.getComponents(),
             this.admin.getLots(),
             this.admin.getMovements(),
             this.admin.getReservations(),
-            this.admin.getStockAlerts()
+            this.admin.getStockAlerts(),
+            this.admin.listPurchases()
           ]);
           this.components.set(comps);
           this.lots.set(lots);
           this.movements.set(moves);
           this.reservations.set(resv);
           this.alerts.set(alerts);
+          this.purchases.set(purchases);
           break;
         }
         case 'proveedores': {

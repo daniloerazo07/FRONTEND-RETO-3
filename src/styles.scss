@@ -103,3 +103,33 @@ h1, h2, h3, .font-display {
   width: 100%;
   object-fit: cover;
 }
+
+.record-query {
+  border: 1px solid var(--violetta-200);
+  border-radius: 0.75rem;
+  background: #fff;
+  padding: 0.85rem 1rem;
+}
+
+.record-query > summary,
+.record-query__filter > summary {
+  color: var(--violetta-700);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.record-query__filter {
+  border-top: 1px solid var(--violetta-200);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.record-query__content {
+  margin-top: 0.75rem;
+}
+
+.record-query__result {
+  color: var(--leaf-700);
+  font-size: 0.875rem;
+  margin: 0.75rem 0 0;
+}
