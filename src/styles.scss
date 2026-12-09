@@ -115,17 +115,10 @@ app-admin-page :is(h1, h2, h3) {
   padding: 0.85rem 1rem;
 }
 
-.record-query > summary,
-.record-query__filter > summary {
+.record-query > summary {
   color: var(--violetta-700);
   cursor: pointer;
   font-weight: 700;
-}
-
-.record-query__filter {
-  border-top: 1px solid var(--violetta-200);
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
 }
 
 .record-query__content {

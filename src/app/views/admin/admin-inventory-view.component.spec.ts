@@ -73,6 +73,44 @@ describe('AdminInventoryViewComponent', () => {
     expect(component.filteredComponents().map(item => item.id)).toEqual(['CINTA']);
   });
 
+  it('muestra los criterios de saldos y lotes con un solo clic en Consultar registros', () => {
+    const view: HTMLElement = fixture.nativeElement;
+    for (const [section, selector] of [['Saldos', '#component-filter-id'], ['Lotes y caducidad', '#lot-filter-code']]) {
+      const tabs = Array.from(view.querySelectorAll<HTMLButtonElement>('nav button'));
+      tabs.find(button => button.textContent?.trim() === section)!.click();
+      fixture.detectChanges();
+      const query = view.querySelector<HTMLDetailsElement>('details.record-query')!;
+      expect(query.open).toBe(false);
+      query.querySelector('summary')!.click();
+      expect(query.open).toBe(true);
+      expect(query.querySelector(selector)).not.toBeNull();
+      expect(query.querySelector('details')).toBeNull();
+    }
+  });
+
+  it('solicita vida útil al crear un perecible y carga el plazo al editar sus caducidades', () => {
+    const create = jest.spyOn(component.createComponent, 'emit');
+    const update = jest.spyOn(component.updateShelfLife, 'emit');
+    component.newComp = { id: 'ROSA', nombre: 'Rosa', tipo: 'FLOR', unidad: 'TALLO', perecible: 'S', stockMinimo: 1, diasVidaUtil: null };
+    component.emitComponent();
+    expect(create).not.toHaveBeenCalled();
+
+    component.newComp.diasVidaUtil = 6;
+    component.emitComponent();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ diasVidaUtil: 6 }));
+    component.newComp.perecible = 'N';
+    component.emitComponent();
+    expect(create.mock.lastCall?.[0]).not.toHaveProperty('diasVidaUtil');
+
+    component.components[0] = { ...component.components[0], perecible: 'S', diasVidaUtil: 6 };
+    expect(component.perishableComponents.map(row => row.id)).toEqual(['ROSA']);
+    component.selectExpiryComponent('ROSA');
+    expect(component.expiryDays).toBe(6);
+    component.expiryDays = 9;
+    component.emitShelfLife();
+    expect(update).toHaveBeenCalledWith({ id: 'ROSA', diasVidaUtil: 9 });
+  });
+
   it('relaciona el filtro de detalle de compra con los lotes recibidos', () => {
     const purchase: Purchase = {
       id: 'COMPRA-001',

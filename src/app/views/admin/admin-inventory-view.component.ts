@@ -79,8 +79,15 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
                 <option value="">Selecciona una respuesta</option>
                 @for (item of config?.perecible ?? []; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
               </select>
-              <div class="form-text">Sí: calcula la caducidad según la especie. No: no vence.</div>
             </div>
+            @if (newComp.perecible === 'S') {
+              <div class="col-md-6 col-lg-2">
+                <label class="form-label small" for="new-comp-shelf-days">Días de vida útil</label>
+                <input id="new-comp-shelf-days" type="number" min="1" [max]="maxShelfDays" step="1" required
+                  class="form-control form-control-sm" [(ngModel)]="newComp.diasVidaUtil">
+                <div class="form-text">Se cuentan desde la fecha de ingreso de cada lote.</div>
+              </div>
+            }
             <div class="col-md-6 col-lg-2">
               <label class="form-label small" for="new-comp-min">Aviso de stock bajo</label>
               <input id="new-comp-min" type="number" min="0" step="1" class="form-control form-control-sm" [(ngModel)]="newComp.stockMinimo">
@@ -88,7 +95,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
             </div>
           </div>
           <button type="button" class="btn btn-sm btn-leaf mt-2"
-            [disabled]="busy || !newComp.id.trim() || !newComp.nombre.trim() || !newComp.tipo || !newComp.unidad || !newComp.perecible"
+            [disabled]="busy || !canCreateComponent()"
             (click)="emitComponent()">
             Crear componente
           </button>
@@ -98,50 +105,53 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
 
     @if (activeSection === 'saldos') {
       <h2 id="inventory-balance-title" class="h5 mb-3">Saldos de inventario</h2>
-      <form class="record-query mb-3" aria-label="Filtrar saldos" (ngSubmit)="applyComponentFilter()">
-            <div class="row g-3">
-              <div class="col-md-6 col-lg-3">
-                <label class="form-label small" for="component-filter-id">Componente</label>
-                <select id="component-filter-id" name="componente" class="form-select" [(ngModel)]="componentFilterDraft.componenteId">
-                  <option value="">Todos los componentes</option>
-                  @for (component of components; track component.id) {
-                    <option [value]="component.id">{{ component.id }} · {{ component.nombre }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-md-6 col-lg-3">
-                <label class="form-label small" for="component-filter-unit">Unidad de medida</label>
-                <select id="component-filter-unit" name="unidad" class="form-select" [(ngModel)]="componentFilterDraft.unidad">
-                  <option value="">Todas las unidades</option>
-                  @for (unit of config?.unidades ?? []; track unit) {
-                    <option [value]="unit">{{ unitLabel(unit) }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-md-6 col-lg-3">
-                <label class="form-label small" for="component-filter-type">Tipo de componente</label>
-                <select id="component-filter-type" name="tipo" class="form-select" [(ngModel)]="componentFilterDraft.tipo">
-                  <option value="">Todos los tipos</option>
-                  @for (type of config?.tiposComponente ?? []; track type) {
-                    <option [value]="type">{{ typeLabel(type) }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-md-6 col-lg-3">
-                <label class="form-label small" for="component-filter-state">Estado</label>
-                <select id="component-filter-state" name="estado" class="form-select" [(ngModel)]="componentFilterDraft.estado">
-                  <option value="">Todos los estados</option>
-                  <option value="A">Activo</option>
-                  <option value="I">Inactivo</option>
-                </select>
-              </div>
-              <div class="col-12 d-flex flex-wrap gap-2">
-                <button type="submit" class="btn btn-violetta">Aplicar filtros</button>
-                <button type="button" class="btn btn-outline-secondary" (click)="clearComponentFilter()">Limpiar filtros</button>
-              </div>
+      <details class="record-query mb-3">
+        <summary>Consultar registros de saldos</summary>
+        <form class="record-query__content" aria-label="Filtrar saldos" (ngSubmit)="applyComponentFilter()">
+          <div class="row g-3">
+            <div class="col-md-6 col-lg-3">
+              <label class="form-label small" for="component-filter-id">Componente</label>
+              <select id="component-filter-id" name="componente" class="form-select" [(ngModel)]="componentFilterDraft.componenteId">
+                <option value="">Todos los componentes</option>
+                @for (component of components; track component.id) {
+                  <option [value]="component.id">{{ component.id }} · {{ component.nombre }}</option>
+                }
+              </select>
             </div>
-            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredComponents().length) }}</p>
-      </form>
+            <div class="col-md-6 col-lg-3">
+              <label class="form-label small" for="component-filter-unit">Unidad de medida</label>
+              <select id="component-filter-unit" name="unidad" class="form-select" [(ngModel)]="componentFilterDraft.unidad">
+                <option value="">Todas las unidades</option>
+                @for (unit of config?.unidades ?? []; track unit) {
+                  <option [value]="unit">{{ unitLabel(unit) }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-6 col-lg-3">
+              <label class="form-label small" for="component-filter-type">Tipo de componente</label>
+              <select id="component-filter-type" name="tipo" class="form-select" [(ngModel)]="componentFilterDraft.tipo">
+                <option value="">Todos los tipos</option>
+                @for (type of config?.tiposComponente ?? []; track type) {
+                  <option [value]="type">{{ typeLabel(type) }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-6 col-lg-3">
+              <label class="form-label small" for="component-filter-state">Estado</label>
+              <select id="component-filter-state" name="estado" class="form-select" [(ngModel)]="componentFilterDraft.estado">
+                <option value="">Todos los estados</option>
+                <option value="A">Activo</option>
+                <option value="I">Inactivo</option>
+              </select>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-violetta">Aplicar filtros</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="clearComponentFilter()">Limpiar filtros</button>
+            </div>
+          </div>
+          <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredComponents().length) }}</p>
+        </form>
+      </details>
       <div class="table-responsive inventory-balances mb-4" role="region" aria-labelledby="inventory-balance-title" tabindex="0">
       <table class="table align-middle mb-0">
         <thead class="table-light">
@@ -174,6 +184,36 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
           Procesar caducidades
         </button>
       </div>
+      @if (isAdmin) {
+        <details class="record-query mb-3">
+          <summary>Editar caducidades</summary>
+          <form class="record-query__content" (ngSubmit)="emitShelfLife()">
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small" for="expiry-component">Componente perecible</label>
+                <select id="expiry-component" name="componente" class="form-select"
+                  [ngModel]="expiryComponentId" (ngModelChange)="selectExpiryComponent($event)">
+                  <option value="">Selecciona un componente</option>
+                  @for (component of perishableComponents; track component.id) {
+                    <option [value]="component.id">{{ component.id }} · {{ component.nombre }}</option>
+                  }
+                </select>
+              </div>
+              @if (expiryComponentId) {
+                <div class="col-md-6">
+                  <label class="form-label small" for="expiry-shelf-days">Días de vida útil</label>
+                  <input id="expiry-shelf-days" name="diasVidaUtil" type="number" min="1" [max]="maxShelfDays"
+                    step="1" required class="form-control" [(ngModel)]="expiryDays">
+                </div>
+              }
+            </div>
+            <p class="form-text">Al guardar, se recalcula el vencimiento de cada lote del componente desde su fecha de ingreso.</p>
+            <button type="submit" class="btn btn-sm btn-violetta" [disabled]="busy || !expiryComponentId || !validShelfDays(expiryDays)">
+              Guardar caducidades
+            </button>
+          </form>
+        </details>
+      }
       @if (alerts) {
       <div class="row g-3 mb-4">
         <div class="col-md-6">
@@ -241,53 +281,50 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     @if (activeSection === 'lotes') {
     <details class="record-query mb-3">
       <summary>Consultar registros de lote</summary>
-      <details class="record-query__filter">
-        <summary>Filtrar registros</summary>
-        <div class="record-query__content">
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label small" for="lot-filter-code">Código de lote</label>
-              <input id="lot-filter-code" class="form-control" maxlength="20" placeholder="Ej.: LOT-001"
-                [(ngModel)]="lotFilterDraft.codigo">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small" for="lot-filter-purchase-detail">Detalle de compra (componente)</label>
-              <select id="lot-filter-purchase-detail" class="form-select" [(ngModel)]="lotFilterDraft.detalleCompra">
-                <option value="">Todas las compras</option>
-                @for (detail of purchaseDetailOptions(); track detail.key) {
-                  <option [value]="detail.key">{{ detail.label }}</option>
-                }
-              </select>
-              @if (!purchaseDetailOptions().length) {
-                <div class="form-text">No hay detalles de compra con lotes asociados.</div>
-              }
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small" for="lot-filter-expiry">Caducidad</label>
-              <select id="lot-filter-expiry" class="form-select" [(ngModel)]="lotFilterDraft.caducidad">
-                <option value="">Todas las fechas</option>
-                <option value="VENCIDO">Vencidos</option>
-                <option value="PROXIMO">Vencen en los próximos 3 días</option>
-                <option value="VIGENTE">Vigentes</option>
-                <option value="SIN_CADUCIDAD">Sin fecha de caducidad</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small" for="lot-filter-usability">Disponibilidad</label>
-              <select id="lot-filter-usability" class="form-select" [(ngModel)]="lotFilterDraft.utilizable">
-                <option value="">Todos los lotes</option>
-                <option value="SI">Utilizables</option>
-                <option value="NO">No utilizables</option>
-              </select>
-            </div>
-            <div class="col-12 d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-violetta" (click)="applyLotFilter()">Buscar registros</button>
-              <button type="button" class="btn btn-outline-secondary" (click)="clearLotFilter()">Limpiar filtros</button>
-            </div>
+      <div class="record-query__content">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small" for="lot-filter-code">Código de lote</label>
+            <input id="lot-filter-code" class="form-control" maxlength="20" placeholder="Ej.: LOT-001"
+              [(ngModel)]="lotFilterDraft.codigo">
           </div>
-          <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredLots().length) }}</p>
+          <div class="col-md-6">
+            <label class="form-label small" for="lot-filter-purchase-detail">Detalle de compra (componente)</label>
+            <select id="lot-filter-purchase-detail" class="form-select" [(ngModel)]="lotFilterDraft.detalleCompra">
+              <option value="">Todas las compras</option>
+              @for (detail of purchaseDetailOptions(); track detail.key) {
+                <option [value]="detail.key">{{ detail.label }}</option>
+              }
+            </select>
+            @if (!purchaseDetailOptions().length) {
+              <div class="form-text">No hay detalles de compra con lotes asociados.</div>
+            }
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small" for="lot-filter-expiry">Caducidad</label>
+            <select id="lot-filter-expiry" class="form-select" [(ngModel)]="lotFilterDraft.caducidad">
+              <option value="">Todas las fechas</option>
+              <option value="VENCIDO">Vencidos</option>
+              <option value="PROXIMO">Vencen en los próximos 3 días</option>
+              <option value="VIGENTE">Vigentes</option>
+              <option value="SIN_CADUCIDAD">Sin fecha de caducidad</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small" for="lot-filter-usability">Disponibilidad</label>
+            <select id="lot-filter-usability" class="form-select" [(ngModel)]="lotFilterDraft.utilizable">
+              <option value="">Todos los lotes</option>
+              <option value="SI">Utilizables</option>
+              <option value="NO">No utilizables</option>
+            </select>
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-violetta" (click)="applyLotFilter()">Buscar registros</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="clearLotFilter()">Limpiar filtros</button>
+          </div>
         </div>
-      </details>
+        <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredLots().length) }}</p>
+      </div>
     </details>
     <h4 class="h6">Lotes y caducidad</h4>
     <div class="table-responsive mb-4">
@@ -327,59 +364,56 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     <h4 class="h6 mb-3">Movimientos del inventario (Kardex)</h4>
     <details class="record-query mb-3">
       <summary>Consultar registros de movimiento</summary>
-      <details class="record-query__filter">
-        <summary>Filtrar registros</summary>
-        <div class="record-query__content">
-          <div class="row g-3">
-            <div class="col-md-6 col-lg-3">
-              <label class="form-label small" for="movement-filter-type">Tipo de movimiento</label>
-              <select id="movement-filter-type" class="form-select" [(ngModel)]="movementFilterDraft.tipo">
-                <option value="">Todos los tipos</option>
-                @for (type of movementTypes(); track type) {
-                  <option [value]="type">{{ movementTypeLabel(type) }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-6 col-lg-3">
-              <label class="form-label small" for="movement-filter-lot">Lote</label>
-              <select id="movement-filter-lot" class="form-select" [(ngModel)]="movementFilterDraft.loteId">
-                <option value="">Todos los lotes</option>
-                @for (lot of lots; track lot.id) {
-                  <option [value]="lot.id">{{ lot.id }} · {{ componentName(lot.componenteId) || lot.componenteId }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-6 col-lg-3">
-              <label class="form-label small" for="movement-filter-order">Pedido asociado</label>
-              <select id="movement-filter-order" class="form-select" [(ngModel)]="movementFilterDraft.pedidoId">
-                <option value="">Todos los pedidos</option>
-                @for (orderId of movementOrderIds(); track orderId) {
-                  <option [value]="orderId">{{ orderId }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-6 col-lg-3">
-              <label class="form-label small" for="movement-filter-from">Desde</label>
-              <input id="movement-filter-from" type="date" class="form-control" [(ngModel)]="movementFilterDraft.desde">
-            </div>
-            <div class="col-md-6 col-lg-3">
-              <label class="form-label small" for="movement-filter-to">Hasta</label>
-              <input id="movement-filter-to" type="date" class="form-control" [(ngModel)]="movementFilterDraft.hasta">
-            </div>
-            <div class="col-12">
-              @if (!movementDateRangeValid()) {
-                <p class="small text-danger mb-2">La fecha inicial debe ser anterior o igual a la fecha final.</p>
+      <div class="record-query__content">
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label small" for="movement-filter-type">Tipo de movimiento</label>
+            <select id="movement-filter-type" class="form-select" [(ngModel)]="movementFilterDraft.tipo">
+              <option value="">Todos los tipos</option>
+              @for (type of movementTypes(); track type) {
+                <option [value]="type">{{ movementTypeLabel(type) }}</option>
               }
-              <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-violetta" [disabled]="!movementDateRangeValid()"
-                  (click)="applyMovementFilter()">Buscar registros</button>
-                <button type="button" class="btn btn-outline-secondary" (click)="clearMovementFilter()">Limpiar filtros</button>
-              </div>
+            </select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label small" for="movement-filter-lot">Lote</label>
+            <select id="movement-filter-lot" class="form-select" [(ngModel)]="movementFilterDraft.loteId">
+              <option value="">Todos los lotes</option>
+              @for (lot of lots; track lot.id) {
+                <option [value]="lot.id">{{ lot.id }} · {{ componentName(lot.componenteId) || lot.componenteId }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label small" for="movement-filter-order">Pedido asociado</label>
+            <select id="movement-filter-order" class="form-select" [(ngModel)]="movementFilterDraft.pedidoId">
+              <option value="">Todos los pedidos</option>
+              @for (orderId of movementOrderIds(); track orderId) {
+                <option [value]="orderId">{{ orderId }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label small" for="movement-filter-from">Desde</label>
+            <input id="movement-filter-from" type="date" class="form-control" [(ngModel)]="movementFilterDraft.desde">
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label small" for="movement-filter-to">Hasta</label>
+            <input id="movement-filter-to" type="date" class="form-control" [(ngModel)]="movementFilterDraft.hasta">
+          </div>
+          <div class="col-12">
+            @if (!movementDateRangeValid()) {
+              <p class="small text-danger mb-2">La fecha inicial debe ser anterior o igual a la fecha final.</p>
+            }
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-violetta" [disabled]="!movementDateRangeValid()"
+                (click)="applyMovementFilter()">Buscar registros</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="clearMovementFilter()">Limpiar filtros</button>
             </div>
           </div>
-          <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredMovements().length) }}</p>
         </div>
-      </details>
+        <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredMovements().length) }}</p>
+      </div>
     </details>
     <div class="table-responsive mb-4">
       <table class="table table-sm table-bordered bg-white align-middle">
@@ -419,45 +453,42 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     <h4 class="h6 mb-3">Reservas de inventario</h4>
     <details class="record-query mb-3">
       <summary>Consultar registros de reserva</summary>
-      <details class="record-query__filter">
-        <summary>Filtrar registros</summary>
-        <div class="record-query__content">
-          <div class="row g-3">
-            <div class="col-md-6 col-lg-4">
-              <label class="form-label small" for="reservation-filter-order">Pedido</label>
-              <select id="reservation-filter-order" class="form-select" [(ngModel)]="reservationFilterDraft.pedidoId">
-                <option value="">Todos los pedidos</option>
-                @for (orderId of reservationOrderIds(); track orderId) {
-                  <option [value]="orderId">{{ orderId }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-6 col-lg-4">
-              <label class="form-label small" for="reservation-filter-component">Componente</label>
-              <select id="reservation-filter-component" class="form-select" [(ngModel)]="reservationFilterDraft.componenteId">
-                <option value="">Todos los componentes</option>
-                @for (component of components; track component.id) {
-                  <option [value]="component.id">{{ component.id }} · {{ component.nombre }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-6 col-lg-4">
-              <label class="form-label small" for="reservation-filter-state">Estado</label>
-              <select id="reservation-filter-state" class="form-select" [(ngModel)]="reservationFilterDraft.estado">
-                <option value="">Todos los estados</option>
-                @for (state of reservationStates(); track state) {
-                  <option [value]="state">{{ reservationStateLabel(state) }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-12 d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-violetta" (click)="applyReservationFilter()">Buscar registros</button>
-              <button type="button" class="btn btn-outline-secondary" (click)="clearReservationFilter()">Limpiar filtros</button>
-            </div>
+      <div class="record-query__content">
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-4">
+            <label class="form-label small" for="reservation-filter-order">Pedido</label>
+            <select id="reservation-filter-order" class="form-select" [(ngModel)]="reservationFilterDraft.pedidoId">
+              <option value="">Todos los pedidos</option>
+              @for (orderId of reservationOrderIds(); track orderId) {
+                <option [value]="orderId">{{ orderId }}</option>
+              }
+            </select>
           </div>
-          <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredReservations().length) }}</p>
+          <div class="col-md-6 col-lg-4">
+            <label class="form-label small" for="reservation-filter-component">Componente</label>
+            <select id="reservation-filter-component" class="form-select" [(ngModel)]="reservationFilterDraft.componenteId">
+              <option value="">Todos los componentes</option>
+              @for (component of components; track component.id) {
+                <option [value]="component.id">{{ component.id }} · {{ component.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-6 col-lg-4">
+            <label class="form-label small" for="reservation-filter-state">Estado</label>
+            <select id="reservation-filter-state" class="form-select" [(ngModel)]="reservationFilterDraft.estado">
+              <option value="">Todos los estados</option>
+              @for (state of reservationStates(); track state) {
+                <option [value]="state">{{ reservationStateLabel(state) }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-violetta" (click)="applyReservationFilter()">Buscar registros</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="clearReservationFilter()">Limpiar filtros</button>
+          </div>
         </div>
-      </details>
+        <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredReservations().length) }}</p>
+      </div>
     </details>
     <div class="table-responsive mb-4">
       <table class="table table-sm table-bordered bg-white">
@@ -513,10 +544,14 @@ export class AdminInventoryViewComponent implements OnChanges {
   @Output() noteLot = new EventEmitter<{ id: string; observacion: string }>();
   @Output() noteMovement = new EventEmitter<{ id: number; observacion: string }>();
   @Output() createComponent = new EventEmitter<Record<string, unknown>>();
+  @Output() updateShelfLife = new EventEmitter<{ id: string; diasVidaUtil: number }>();
 
   activeSection: 'saldos' | 'nuevo' | 'ajustes' | 'lotes' | 'kardex' | 'reservas' = 'saldos';
   adjust = { loteId: '', tipo: '', cantidad: 1, motivo: '' };
-  newComp = { id: '', nombre: '', tipo: '', unidad: '', perecible: '', stockMinimo: 10 };
+  newComp = { id: '', nombre: '', tipo: '', unidad: '', perecible: '', stockMinimo: 10, diasVidaUtil: null as number | null };
+  readonly maxShelfDays = 99999;
+  expiryComponentId = '';
+  expiryDays: number | null = null;
   lotNotes: Record<string, string | undefined> = {};
   moveNotes: Record<number, string | undefined> = {};
   componentFilterDraft = { componenteId: '', unidad: '', tipo: '', estado: '' };
@@ -752,7 +787,36 @@ export class AdminInventoryViewComponent implements OnChanges {
     this.submitAdjustment.emit({ ...this.adjust, cantidad: Number(this.adjust.cantidad) });
   }
 
+  get perishableComponents(): ComponentStock[] {
+    return this.components.filter(component => component.perecible === 'S');
+  }
+
+  selectExpiryComponent(id: string): void {
+    this.expiryComponentId = id;
+    this.expiryDays = this.perishableComponents.find(component => component.id === id)?.diasVidaUtil ?? null;
+  }
+
+  validShelfDays(days: number | null): days is number {
+    return days !== null && Number.isInteger(days) && days >= 1 && days <= this.maxShelfDays;
+  }
+
+  canCreateComponent(): boolean {
+    const { id, nombre, tipo, unidad, perecible, diasVidaUtil } = this.newComp;
+    return !!(id.trim() && nombre.trim() && tipo && unidad && perecible)
+      && (perecible !== 'S' || this.validShelfDays(diasVidaUtil));
+  }
+
   emitComponent(): void {
-    this.createComponent.emit({ ...this.newComp, stockMinimo: Number(this.newComp.stockMinimo) });
+    if (this.busy || !this.canCreateComponent()) return;
+    const { diasVidaUtil, ...component } = this.newComp;
+    this.createComponent.emit({
+      ...component, stockMinimo: Number(component.stockMinimo),
+      ...(component.perecible === 'S' ? { diasVidaUtil } : {})
+    });
+  }
+
+  emitShelfLife(): void {
+    if (this.busy || !this.expiryComponentId || !this.validShelfDays(this.expiryDays)) return;
+    this.updateShelfLife.emit({ id: this.expiryComponentId, diasVidaUtil: this.expiryDays });
   }
 }

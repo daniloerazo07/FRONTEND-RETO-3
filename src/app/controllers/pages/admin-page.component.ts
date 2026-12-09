@@ -186,6 +186,7 @@ export class AdminPageComponent implements OnInit {
   onNoteLot = (e: { id: string; observacion: string }) => this.runMutation(() => this.admin.noteLot(e.id, e.observacion));
   onNoteMovement = (e: { id: number; observacion: string }) => this.runMutation(() => this.admin.noteMovement(e.id, e.observacion));
   onCreateComponent = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createComponent(body));
+  onUpdateShelfLife = (e: { id: string; diasVidaUtil: number }) => this.runMutation(() => this.admin.updateShelfLife(e.id, e.diasVidaUtil));
   onCreateVendor = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createVendor(body));
   onSaveVendorComponents = (e: { id: string; componentes: string[] }) => this.runMutation(() => this.admin.updateVendorComponents(e.id, e.componentes));
   onDeactivateVendor = (id: string) => this.runMutation(() => this.admin.deactivateVendor(id));

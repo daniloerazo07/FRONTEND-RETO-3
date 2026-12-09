@@ -46,41 +46,38 @@ import { formatMoney } from '../../models/format.util';
 
       <details class="record-query mb-3">
         <summary>Consultar registros de usuario</summary>
-        <details class="record-query__filter">
-          <summary>Filtrar registros</summary>
-          <div class="record-query__content">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label small" for="user-filter-search">Nombre, correo o cédula</label>
-                <input id="user-filter-search" class="form-control" maxlength="150"
-                  placeholder="Escribe nombre, correo o cédula" [(ngModel)]="userFilterDraft.texto">
-              </div>
-              <div class="col-md-3">
-                <label class="form-label small" for="user-filter-role">Rol asignado</label>
-                <select id="user-filter-role" class="form-select" [(ngModel)]="userFilterDraft.rol">
-                  <option value="">Todos los roles</option>
-                  @for (role of rolesCatalog; track role.id) {
-                    <option [value]="role.id">{{ role.nombre }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label small" for="user-filter-state">Estado</label>
-                <select id="user-filter-state" class="form-select" [(ngModel)]="userFilterDraft.estado">
-                  <option value="">Todos los estados</option>
-                  @for (state of config?.estadosUsuario ?? []; track state[0]) {
-                    <option [value]="state[0]">{{ state[1] }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-12 d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-violetta" (click)="applyUserFilter()">Buscar registros</button>
-                <button type="button" class="btn btn-outline-secondary" (click)="clearUserFilter()">Limpiar filtros</button>
-              </div>
+        <div class="record-query__content">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small" for="user-filter-search">Nombre, correo o cédula</label>
+              <input id="user-filter-search" class="form-control" maxlength="150"
+                placeholder="Escribe nombre, correo o cédula" [(ngModel)]="userFilterDraft.texto">
             </div>
-            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredUsers().length) }}</p>
+            <div class="col-md-3">
+              <label class="form-label small" for="user-filter-role">Rol asignado</label>
+              <select id="user-filter-role" class="form-select" [(ngModel)]="userFilterDraft.rol">
+                <option value="">Todos los roles</option>
+                @for (role of rolesCatalog; track role.id) {
+                  <option [value]="role.id">{{ role.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small" for="user-filter-state">Estado</label>
+              <select id="user-filter-state" class="form-select" [(ngModel)]="userFilterDraft.estado">
+                <option value="">Todos los estados</option>
+                @for (state of config?.estadosUsuario ?? []; track state[0]) {
+                  <option [value]="state[0]">{{ state[1] }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-violetta" (click)="applyUserFilter()">Buscar registros</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="clearUserFilter()">Limpiar filtros</button>
+            </div>
           </div>
-        </details>
+          <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredUsers().length) }}</p>
+        </div>
       </details>
       @if (!filteredUsers().length) {
         <div class="alert alert-light border">No hay usuarios que coincidan con el filtro.</div>
@@ -164,37 +161,34 @@ import { formatMoney } from '../../models/format.util';
 
       <details class="record-query mb-3">
         <summary>Consultar registros de zona de entrega</summary>
-        <details class="record-query__filter">
-          <summary>Filtrar registros</summary>
-          <div class="record-query__content">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label small" for="city-filter-province">Provincia</label>
-                <select id="city-filter-province" class="form-select" [(ngModel)]="cityFilterDraft.provincia"
-                  (ngModelChange)="cityFilterDraft.ciudad = ''">
-                  <option value="">Todas las provincias</option>
-                  @for (province of provinces(); track province) {
-                    <option [value]="province">{{ province }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small" for="city-filter-city">Ciudad</label>
-                <select id="city-filter-city" class="form-select" [(ngModel)]="cityFilterDraft.ciudad">
-                  <option value="">Todas las ciudades</option>
-                  @for (city of citiesForProvince(cityFilterDraft.provincia); track city) {
-                    <option [value]="city">{{ city }}</option>
-                  }
-                </select>
-              </div>
-              <div class="col-12 d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-violetta" (click)="applyCityFilter()">Buscar registros</button>
-                <button type="button" class="btn btn-outline-secondary" (click)="clearCityFilter()">Limpiar filtros</button>
-              </div>
+        <div class="record-query__content">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small" for="city-filter-province">Provincia</label>
+              <select id="city-filter-province" class="form-select" [(ngModel)]="cityFilterDraft.provincia"
+                (ngModelChange)="cityFilterDraft.ciudad = ''">
+                <option value="">Todas las provincias</option>
+                @for (province of provinces(); track province) {
+                  <option [value]="province">{{ province }}</option>
+                }
+              </select>
             </div>
-            <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredDestinations().length) }}</p>
+            <div class="col-md-6">
+              <label class="form-label small" for="city-filter-city">Ciudad</label>
+              <select id="city-filter-city" class="form-select" [(ngModel)]="cityFilterDraft.ciudad">
+                <option value="">Todas las ciudades</option>
+                @for (city of citiesForProvince(cityFilterDraft.provincia); track city) {
+                  <option [value]="city">{{ city }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-violetta" (click)="applyCityFilter()">Buscar registros</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="clearCityFilter()">Limpiar filtros</button>
+            </div>
           </div>
-        </details>
+          <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredDestinations().length) }}</p>
+        </div>
       </details>
       <p class="small text-muted">La tarifa aplica a las ciudades de cada provincia. Quito tiene envío gratis.</p>
       <div class="table-responsive">

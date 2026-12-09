@@ -101,6 +101,10 @@ export class AdminService {
     return this.api.put<{ data: ComponentStock }>(`/componentes/${encodeURIComponent(id)}`, body).then(res => res.data);
   }
 
+  updateShelfLife(id: string, diasVidaUtil: number): Promise<unknown> {
+    return this.api.patch(`/componentes/${encodeURIComponent(id)}/vida-util`, { diasVidaUtil });
+  }
+
   processExpirations(): Promise<unknown> {
     return this.api.post('/inventario/caducidades', {});
   }
