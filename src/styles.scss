@@ -133,11 +133,11 @@ app-admin-page :is(h1, h2, h3) {
 
 .app-notification {
   z-index: 1090;
-  width: min(100%, 26rem);
+  max-width: 100%;
   pointer-events: none;
 }
 
 .app-notification .toast {
-  width: 100%;
+  width: fit-content;
   pointer-events: auto;
 }

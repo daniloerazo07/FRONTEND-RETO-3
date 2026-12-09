@@ -157,6 +157,12 @@ export interface OrderPayment {
   observacion: string | null;
 }
 
+export interface PaymentRecord extends OrderPayment {
+  pedidoId: string;
+  cliente: string;
+  fechaConfirmacion: string | null;
+}
+
 export interface OrderDelivery {
   pedidoId?: string;
   tipo: 'DOMICILIO' | 'RETIRO';

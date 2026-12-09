@@ -19,6 +19,7 @@ import {
   OptionsConfig,
   Order,
   OrderDelivery,
+  PaymentRecord,
   Product,
   ProductionOrder,
   Purchase,
@@ -33,6 +34,7 @@ import {
 import { formatMoney } from '../../models/format.util';
 import { AdminInventoryViewComponent } from '../../views/admin/admin-inventory-view.component';
 import { AdminOperationsViewComponent } from '../../views/admin/admin-operations-view.component';
+import { AdminPaymentsViewComponent } from '../../views/admin/admin-payments-view.component';
 import { AdminProductsViewComponent } from '../../views/admin/admin-products-view.component';
 import { AdminUsersTablesViewComponent } from '../../views/admin/admin-users-tables-view.component';
 import { OrderCardViewComponent } from '../../views/order-card/order-card-view.component';
@@ -42,7 +44,8 @@ const MODULE_GROUPS = [
   { label: 'Operación', items: [
     { key: 'pedidos', label: 'Pedidos' },
     { key: 'entregas', label: 'Entregas' },
-    { key: 'facturas', label: 'Comprobantes' }
+    { key: 'facturas', label: 'Factura' },
+    { key: 'pagos', label: 'Pagos' }
   ] },
   { label: 'Catálogo e inventario', items: [
     { key: 'productos', label: 'Arreglos' },
@@ -68,6 +71,7 @@ type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][n
     AdminProductsViewComponent,
     AdminInventoryViewComponent,
     AdminOperationsViewComponent,
+    AdminPaymentsViewComponent,
     AdminUsersTablesViewComponent
   ],
   templateUrl: './admin-page.component.html',
@@ -120,12 +124,16 @@ export class AdminPageComponent implements OnInit {
   readonly purchases = signal<Purchase[]>([]);
   readonly deliveries = signal<OrderDelivery[]>([]);
   readonly invoices = signal<Invoice[]>([]);
+  readonly payments = signal<PaymentRecord[]>([]);
   readonly users = signal<User[]>([]);
   readonly rolesCatalog = signal<Role[]>([]);
   readonly destinations = signal<DestinationsMap>({});
   readonly shippingRates = signal<ShippingRates | null>(null);
   readonly savedShippingRate = signal<ShippingRateUpdate | null>(null);
   readonly createdPurchaseId = signal('');
+  readonly createdProductId = signal('');
+  readonly createdOccasionName = signal('');
+  readonly savedVendor = signal<{ id: string } | null>(null);
   businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0 };
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
@@ -169,9 +177,15 @@ export class AdminPageComponent implements OnInit {
     return OVERVIEW.key;
   }
 
-  onCreateProduct = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createProduct(body));
+  onCreateProduct = (body: Record<string, unknown>) => this.runMutation(async () => {
+    const product = await this.admin.createProduct(body);
+    this.createdProductId.set(product.id);
+  });
   onCreateOccasion = (body: { nombre: string; detalle: string }) => this.runMutation(
-    () => this.admin.createOccasion(body),
+    async () => {
+      await this.admin.createOccasion(body);
+      this.createdOccasionName.set(body.nombre);
+    },
     async () => { this.config.set(await this.catalog.refreshOptions()); }
   );
   onUpdateProduct = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.updateProduct(e.id, e.body));
@@ -188,7 +202,10 @@ export class AdminPageComponent implements OnInit {
   onCreateComponent = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createComponent(body));
   onUpdateShelfLife = (e: { id: string; diasVidaUtil: number }) => this.runMutation(() => this.admin.updateShelfLife(e.id, e.diasVidaUtil));
   onCreateVendor = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createVendor(body));
-  onSaveVendorComponents = (e: { id: string; componentes: string[] }) => this.runMutation(() => this.admin.updateVendorComponents(e.id, e.componentes));
+  onSaveVendorComponents = (e: { id: string; componentes: string[] }) => this.runMutation(async () => {
+    await this.admin.updateVendorComponents(e.id, e.componentes);
+    this.savedVendor.set({ id: e.id });
+  });
   onDeactivateVendor = (id: string) => this.runMutation(() => this.admin.deactivateVendor(id));
   onCreatePurchase = (body: Record<string, unknown>) => this.runMutation(async () => {
     const purchase = await this.admin.createPurchase(body);
@@ -357,6 +374,11 @@ export class AdminPageComponent implements OnInit {
         case 'facturas': {
           const invoices = await this.admin.listInvoices();
           commit(() => this.invoices.set(invoices));
+          break;
+        }
+        case 'pagos': {
+          const payments = await this.admin.listPayments();
+          commit(() => this.payments.set(payments));
           break;
         }
         case 'configuracion': {

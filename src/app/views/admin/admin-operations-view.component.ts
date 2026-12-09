@@ -36,7 +36,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
         <summary>Consultar registros de proveedor</summary>
         <div class="record-query__content">
           <div class="row g-3">
-            <div class="col-md-6 col-lg-4">
+            <div class="col-md-6 col-xl-3">
               <label class="form-label small" for="vendor-filter-id">Proveedor</label>
               <select id="vendor-filter-id" class="form-select" [(ngModel)]="vendorFilterDraft.proveedorId">
                 <option value="">Todos los proveedores</option>
@@ -45,7 +45,16 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
                 }
               </select>
             </div>
-            <div class="col-md-6 col-lg-4">
+            <div class="col-md-6 col-xl-3">
+              <label class="form-label small" for="vendor-filter-component">Componente</label>
+              <select id="vendor-filter-component" class="form-select" [(ngModel)]="vendorFilterDraft.componenteId">
+                <option value="">Todos los componentes</option>
+                @for (component of components; track component.id) {
+                  <option [value]="component.id">{{ component.nombre }} · {{ component.id }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-6 col-xl-3">
               <label class="form-label small" for="vendor-filter-tenure">Antigüedad comercial</label>
               <select id="vendor-filter-tenure" class="form-select" [(ngModel)]="vendorFilterDraft.antiguedad">
                 <option value="TODOS">Todas las antigüedades</option>
@@ -55,7 +64,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
                 <option value="SIN_COMPRAS">Sin compras registradas</option>
               </select>
             </div>
-            <div class="col-md-6 col-lg-4">
+            <div class="col-md-6 col-xl-3">
               <label class="form-label small" for="vendor-filter-state">Estado</label>
               <select id="vendor-filter-state" class="form-select" [(ngModel)]="vendorFilterDraft.estado">
                 <option value="">Todos los estados</option>
@@ -82,33 +91,44 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
       @for (v of filteredVendors(); track v.id) {
         <div class="card mb-2 shadow-sm">
           <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-              <strong>{{ v.razonSocial }} · {{ v.id }} ({{ v.estado === 'A' ? 'Activo' : 'Inactivo' }})</strong>
-              <div class="small text-muted">{{ vendorTenureLabel(v) }}</div>
-              @if (isAdmin && v.estado === 'A') {
-                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="deactivateVendor.emit(v.id)">
-                  Dar de baja
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <strong>{{ v.razonSocial }} · {{ v.id }} ({{ v.estado === 'A' ? 'Activo' : 'Inactivo' }})</strong>
+                <div class="small text-muted">{{ vendorTenureLabel(v) }}</div>
+              </div>
+              @if (v.estado === 'A') {
+                <button type="button" class="btn btn-sm btn-violetta" [attr.aria-expanded]="openVendorId === v.id"
+                  [disabled]="busy" (click)="toggleVendor(v)">
+                  {{ openVendorId === v.id ? 'Cerrar' : 'Gestionar insumos' }}
                 </button>
               }
             </div>
-            @if (v.estado === 'A') {
-              <div class="d-flex flex-wrap gap-3 mb-2">
-                @for (comp of activeComponents; track comp.id) {
-                  <label class="form-check-label small">
-                    <input
-                      type="checkbox"
-                      class="form-check-input me-1"
-                      [checked]="hasVendorComp(v, comp.id)"
-                      (change)="toggleVendorComp(v, comp.id)"
-                    >
-                    {{ comp.nombre }}
-                  </label>
-                }
-              </div>
-              <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy"
-                (click)="saveVendorComponents.emit({ id: v.id, componentes: getVendorComps(v) })">
-                Guardar insumos asociados
-              </button>
+            @if (v.estado === 'A' && openVendorId === v.id) {
+              <fieldset class="border-top pt-3 mt-3" [disabled]="busy">
+                <legend class="visually-hidden">Insumos asociados de {{ v.razonSocial }}</legend>
+                <div class="d-flex flex-wrap gap-3 mb-3">
+                  @for (comp of activeComponents; track comp.id) {
+                    <label class="form-check-label small">
+                      <input type="checkbox" class="form-check-input me-1" [checked]="vendorCompDraft.has(comp.id)"
+                        (change)="toggleVendorComponent(comp.id)">
+                      {{ comp.nombre }}
+                    </label>
+                  } @empty {
+                    <span class="small text-muted">No hay insumos activos.</span>
+                  }
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm btn-leaf"
+                    (click)="submitVendorComponents(v.id)">
+                    Guardar insumos asociados
+                  </button>
+                  @if (isAdmin) {
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="deactivateVendor.emit(v.id)">
+                      Dar de baja
+                    </button>
+                  }
+                </div>
+              </fieldset>
             }
           </div>
         </div>
@@ -373,7 +393,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
 
     @if (section === 'facturas') {
       <details class="record-query mb-3">
-        <summary>Consultar registros de comprobante</summary>
+        <summary>Consultar registros de factura</summary>
         <div class="record-query__content">
           <div class="row g-3">
             <div class="col-md-6 col-lg-3">
@@ -423,7 +443,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
       <div class="table-responsive">
         <table class="table table-sm table-bordered bg-white align-middle">
           <thead class="table-light">
-            <tr><th>Comprobante</th><th>Pedido</th><th>Emisión</th><th>Importe</th><th>Estado</th><th>Acción</th></tr>
+            <tr><th>Factura</th><th>Pedido</th><th>Emisión</th><th>Importe</th><th>Estado</th><th>Acción</th></tr>
           </thead>
           <tbody>
             @for (inv of filteredInvoices(); track inv.id) {
@@ -443,7 +463,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
               </tr>
             }
             @if (!filteredInvoices().length) {
-              <tr><td colspan="6" class="text-center text-muted">No hay comprobantes que coincidan con el filtro.</td></tr>
+              <tr><td colspan="6" class="text-center text-muted">No hay facturas que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
@@ -465,6 +485,9 @@ export class AdminOperationsViewComponent {
     this.newPurchase = { proveedorId: this.newPurchase.proveedorId, fecha: todayIso(), numeroDocumento: '' };
     this.purchaseLines = [this.emptyPurchaseLine()];
   }
+  @Input() set savedVendor(result: { id: string } | null) {
+    if (result?.id === this.openVendorId) this.openVendorId = '';
+  }
 
   @Output() createVendor = new EventEmitter<Record<string, unknown>>();
   @Output() saveVendorComponents = new EventEmitter<{ id: string; componentes: string[] }>();
@@ -477,9 +500,10 @@ export class AdminOperationsViewComponent {
   newVendor = { id: '', razonSocial: '', contacto: '', telefono: '' };
   newPurchase = { proveedorId: '', fecha: todayIso(), numeroDocumento: '' };
   purchaseLines: PurchaseLine[] = [this.emptyPurchaseLine()];
-  vendorCompDraft: Record<string, Set<string>> = {};
-  vendorFilterDraft = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
-  vendorFilter = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
+  openVendorId = '';
+  vendorCompDraft = new Set<string>();
+  vendorFilterDraft = { proveedorId: '', componenteId: '', antiguedad: 'TODOS', estado: '' };
+  vendorFilter = { ...this.vendorFilterDraft };
   purchaseFilterDraft = { proveedorId: '', componenteId: '', estado: '', desde: '', hasta: '' };
   purchaseFilter = { proveedorId: '', componenteId: '', estado: '', desde: '', hasta: '' };
   deliveryFilterDraft = { pedidoId: '', tipo: '', provincia: '', ciudad: '', desde: '', hasta: '' };
@@ -507,6 +531,8 @@ export class AdminOperationsViewComponent {
     const filter = this.vendorFilter;
     return this.vendors.filter(vendor => {
       if (filter.proveedorId && vendor.id !== filter.proveedorId) return false;
+      if (filter.componenteId && !vendor.proveedorComponenteList.some(link =>
+        link.estado === 'A' && link.componenteId === filter.componenteId)) return false;
       if (filter.estado && vendor.estado !== filter.estado) return false;
       if (filter.antiguedad === 'TODOS') return true;
       const years = this.vendorAgeYears(vendor);
@@ -555,7 +581,7 @@ export class AdminOperationsViewComponent {
 
   applyVendorFilter(): void { this.vendorFilter = { ...this.vendorFilterDraft }; }
   clearVendorFilter(): void {
-    this.vendorFilterDraft = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
+    this.vendorFilterDraft = { proveedorId: '', componenteId: '', antiguedad: 'TODOS', estado: '' };
     this.vendorFilter = { ...this.vendorFilterDraft };
   }
   applyPurchaseFilter(): void {
@@ -720,25 +746,26 @@ export class AdminOperationsViewComponent {
       && Math.abs(value * 100 - Math.round(value * 100)) < 1e-5;
   }
 
-  hasVendorComp(vendor: Vendor, compId: string): boolean {
-    if (!this.vendorCompDraft[vendor.id]) {
-      this.vendorCompDraft[vendor.id] = new Set(
-        vendor.proveedorComponenteList.filter(l => l.estado === 'A').map(l => l.componenteId)
-      );
+  toggleVendor(vendor: Vendor): void {
+    if (this.openVendorId === vendor.id) {
+      this.openVendorId = '';
+      return;
     }
-    return this.vendorCompDraft[vendor.id].has(compId);
+    this.openVendorId = vendor.id;
+    const allowed = new Set(this.activeComponents.map(component => component.id));
+    this.vendorCompDraft = new Set(vendor.proveedorComponenteList
+      .filter(link => link.estado === 'A' && allowed.has(link.componenteId)).map(link => link.componenteId));
   }
 
-  toggleVendorComp(vendor: Vendor, compId: string): void {
-    this.hasVendorComp(vendor, compId);
-    const set = this.vendorCompDraft[vendor.id];
-    if (set.has(compId)) set.delete(compId);
-    else set.add(compId);
+  toggleVendorComponent(id: string): void {
+    if (this.vendorCompDraft.has(id)) this.vendorCompDraft.delete(id);
+    else this.vendorCompDraft.add(id);
   }
 
-  getVendorComps(vendor: Vendor): string[] {
-    this.hasVendorComp(vendor, '');
-    return [...this.vendorCompDraft[vendor.id]];
+  submitVendorComponents(id: string): void {
+    if (!this.busy && this.openVendorId === id) {
+      this.saveVendorComponents.emit({ id, componentes: [...this.vendorCompDraft] });
+    }
   }
 
   emitCreateVendor(): void {

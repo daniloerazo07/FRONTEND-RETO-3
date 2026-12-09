@@ -13,7 +13,8 @@ import { formatMoney } from '../../models/format.util';
       <div class="card mb-4 shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
           <strong>Crear arreglo</strong>
-          <button type="button" class="btn btn-sm btn-violetta" (click)="showCreate = !showCreate">
+          <button type="button" class="btn btn-sm btn-violetta" [attr.aria-expanded]="showCreate"
+            [disabled]="busy" (click)="showCreate = !showCreate">
             {{ showCreate ? 'Cerrar' : '+ Nuevo arreglo' }}
           </button>
         </div>
@@ -109,7 +110,7 @@ import { formatMoney } from '../../models/format.util';
         <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
           <strong>Crear ocasión</strong>
           <button type="button" class="btn btn-sm btn-violetta" [attr.aria-expanded]="showOccasionForm"
-            (click)="showOccasionForm = !showOccasionForm">
+            [disabled]="busy" (click)="showOccasionForm = !showOccasionForm">
             {{ showOccasionForm ? 'Cerrar' : '+ Nueva ocasión' }}
           </button>
         </div>
@@ -301,6 +302,19 @@ export class AdminProductsViewComponent {
   @Input() config: OptionsConfig | null = null;
   @Input() isAdmin = false;
   @Input() busy = false;
+  @Input() set createdProductId(id: string) {
+    if (!id) return;
+    this.showCreate = false;
+    this.newProd = { nombre: '', descripcion: '', imagen: '', estado: 'A' };
+    this.newCategories.clear();
+    this.newRecipe = [{ componenteId: '', cantidad: 1 }];
+  }
+
+  @Input() set createdOccasionName(name: string) {
+    if (!name) return;
+    this.showOccasionForm = false;
+    this.newOccasion = { nombre: '', detalle: '' };
+  }
 
   @Output() createProduct = new EventEmitter<Record<string, unknown>>();
   @Output() createOccasion = new EventEmitter<{ nombre: string; detalle: string }>();
@@ -423,7 +437,7 @@ export class AdminProductsViewComponent {
   submitOccasion(): void {
     const nombre = this.newOccasion.nombre.trim().replace(/\s+/g, ' ');
     const detalle = this.newOccasion.detalle.trim().replace(/\s+/g, ' ');
-    if (nombre.length >= 2) this.createOccasion.emit({ nombre, detalle });
+    if (!this.busy && nombre.length >= 2) this.createOccasion.emit({ nombre, detalle });
   }
 
   get activeComponents(): ComponentStock[] {
@@ -460,7 +474,7 @@ export class AdminProductsViewComponent {
   }
 
   submitCreate(): void {
-    if (!this.recipeIsValid(this.newRecipe) || this.newProd.nombre.trim().length < 2) return;
+    if (this.busy || !this.recipeIsValid(this.newRecipe) || this.newProd.nombre.trim().length < 2) return;
     this.createProduct.emit({
       ...this.newProd,
       categorias: [...this.newCategories],

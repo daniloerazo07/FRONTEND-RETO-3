@@ -7,6 +7,7 @@ import { CatalogService } from '../../models/catalog.service';
 import { CartService } from '../../models/cart.service';
 import { CustomerService } from '../../models/customer.service';
 import { AdminSummary } from '../../models/domain.model';
+import { AdminProductsViewComponent } from '../../views/admin/admin-products-view.component';
 import { AdminPageComponent } from './admin-page.component';
 
 describe('AdminPageComponent', () => {
@@ -17,6 +18,9 @@ describe('AdminPageComponent', () => {
   let listOrders: jest.Mock;
   let updateShippingRate: jest.Mock;
   let applyShippingRate: jest.Mock;
+  let listPayments: jest.Mock;
+  let createProduct: jest.Mock;
+  let createOccasion: jest.Mock;
 
   beforeEach(() => {
     params = new BehaviorSubject(convertToParamMap({ modulo: 'resumen' }));
@@ -25,15 +29,18 @@ describe('AdminPageComponent', () => {
     listOrders = jest.fn(async (page: number) => ({ data: [], page, totalPages: 2 }));
     updateShippingRate = jest.fn(async (update: { provincia: string; tarifa: number }) => update);
     applyShippingRate = jest.fn();
+    listPayments = jest.fn(async () => []);
+    createProduct = jest.fn(async () => ({ id: 'PRD099' }));
+    createOccasion = jest.fn(async () => undefined);
     TestBed.configureTestingModule({
       imports: [AdminPageComponent],
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { queryParamMap: params } },
         { provide: AuthService, useValue: { isAdmin, user: () => null } },
-        { provide: AdminService, useValue: { getSummary, listOrders, updateShippingRate } },
+        { provide: AdminService, useValue: { getSummary, listOrders, updateShippingRate, listPayments, createProduct, createOccasion } },
         { provide: CartService, useValue: { applyShippingRate } },
-        { provide: CatalogService, useValue: { loadOptions: async () => null } },
+        { provide: CatalogService, useValue: { loadOptions: async () => null, refreshOptions: async () => null } },
         { provide: CustomerService, useValue: {} }
       ]
     });
@@ -61,6 +68,44 @@ describe('AdminPageComponent', () => {
 
     expect(component.activeTab()).toBe('resumen');
     expect(component.navigation().some(group => group.label === 'Configuración')).toBe(false);
+  });
+
+  it('abre Pagos para el personal y consulta su historial', async () => {
+    isAdmin.mockReturnValue(false);
+    params.next(convertToParamMap({ modulo: 'pagos' }));
+    const component = TestBed.createComponent(AdminPageComponent).componentInstance;
+    component.ngOnInit();
+    await Promise.resolve();
+
+    expect(component.activeModuleLabel()).toBe('Pagos');
+    expect(listPayments).toHaveBeenCalledTimes(1);
+    expect(component.moduleReady()).toBe(true);
+  });
+
+  it('cierra y limpia los formularios de arreglos y ocasiones al confirmar el guardado', async () => {
+    const page = TestBed.createComponent(AdminPageComponent).componentInstance;
+    const view = new AdminProductsViewComponent();
+    view.showCreate = true;
+    view.showOccasionForm = true;
+    view.newProd.nombre = 'Ramo de prueba';
+    view.newOccasion.nombre = 'Graduación';
+
+    createProduct.mockRejectedValueOnce(new Error('El arreglo ya existe.'));
+    await page.onCreateProduct(view.newProd);
+    view.createdProductId = page.createdProductId();
+    expect(view.showCreate).toBe(true);
+    expect(view.newProd.nombre).toBe('Ramo de prueba');
+
+    await page.onCreateProduct(view.newProd);
+    view.createdProductId = page.createdProductId();
+    expect(view.showCreate).toBe(false);
+    expect(view.newProd.nombre).toBe('');
+    expect(view.showOccasionForm).toBe(true);
+
+    await page.onCreateOccasion(view.newOccasion);
+    view.createdOccasionName = page.createdOccasionName();
+    expect(view.showOccasionForm).toBe(false);
+    expect(view.newOccasion.nombre).toBe('');
   });
 
   it('actualiza inmediatamente la tarifa del carrito al guardar el costo de envío', async () => {

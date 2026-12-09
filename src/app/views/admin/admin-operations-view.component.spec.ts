@@ -2,6 +2,27 @@ import { ComponentStock, Vendor } from '../../models/domain.model';
 import { AdminOperationsViewComponent } from './admin-operations-view.component';
 
 describe('AdminOperationsViewComponent record filters', () => {
+  it('encuentra proveedores con el insumo activo y cierra su panel después del guardado', () => {
+    const component = new AdminOperationsViewComponent();
+    component.components = [{ id: 'ROSA', estado: 'A' }, { id: 'CINTA', estado: 'A' }] as ComponentStock[];
+    const vendor = { id: 'V1', estado: 'A', proveedorComponenteList: [{ componenteId: 'ROSA', estado: 'A' }] } as Vendor;
+    component.vendors = [vendor, {
+      id: 'V2', estado: 'A', proveedorComponenteList: [{ componenteId: 'ROSA', estado: 'I' }]
+    } as Vendor];
+
+    component.vendorFilterDraft.componenteId = 'ROSA';
+    component.applyVendorFilter();
+    expect(component.filteredVendors()).toEqual([vendor]);
+    component.toggleVendor(vendor);
+    component.toggleVendorComponent('CINTA');
+    const save = jest.spyOn(component.saveVendorComponents, 'emit');
+    component.submitVendorComponents(vendor.id);
+    expect(save).toHaveBeenCalledWith({ id: vendor.id, componentes: ['ROSA', 'CINTA'] });
+    expect(component.openVendorId).toBe(vendor.id);
+    component.savedVendor = { id: vendor.id };
+    expect(component.openVendorId).toBe('');
+  });
+
   it('registra dos componentes y sus lotes en una sola recepción', () => {
     const component = new AdminOperationsViewComponent();
     component.components = [

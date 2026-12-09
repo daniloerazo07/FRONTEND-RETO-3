@@ -83,7 +83,7 @@
                 <span>Pedidos</span><strong>{{ s.pedidos }}</strong>
               </a>
               <a class="admin-metric" [routerLink]="[]" [queryParams]="{ modulo: 'facturas' }">
-                <span>Comprobantes emitidos</span><strong>{{ s.facturas }}</strong>
+                <span>Facturas emitidas</span><strong>{{ s.facturas }}</strong>
               </a>
               <div class="admin-metric admin-metric-total">
                 <span>Ventas facturadas</span><strong>{{ money(s.ventasFacturadas) }}</strong>
@@ -99,6 +99,8 @@
             [config]="config()"
             [isAdmin]="auth.isAdmin()"
             [busy]="busy()"
+            [createdProductId]="createdProductId()"
+            [createdOccasionName]="createdOccasionName()"
             (createProduct)="onCreateProduct($event)"
             (createOccasion)="onCreateOccasion($event)"
             (updateProduct)="onUpdateProduct($event)"
@@ -162,6 +164,7 @@
             [components]="components()"
             [isAdmin]="auth.isAdmin()"
             [busy]="busy()"
+            [savedVendor]="savedVendor()"
             (createVendor)="onCreateVendor($event)"
             (saveVendorComponents)="onSaveVendorComponents($event)"
             (deactivateVendor)="onDeactivateVendor($event)"
@@ -192,6 +195,10 @@
             [busy]="busy()"
             (annulInvoice)="onAnnulInvoice($event)"
           />
+        }
+
+        @case ('pagos') {
+          <app-admin-payments-view [payments]="payments()" />
         }
 
         @case ('configuracion') {

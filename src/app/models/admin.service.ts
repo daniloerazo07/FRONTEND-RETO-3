@@ -10,6 +10,7 @@ import {
   Order,
   OrderDelivery,
   PagedResponse,
+  PaymentRecord,
   Product,
   ProductionOrder,
   Purchase,
@@ -175,6 +176,10 @@ export class AdminService {
 
   listInvoices(): Promise<Invoice[]> {
     return this.api.allPages<Invoice>('/facturas');
+  }
+
+  listPayments(): Promise<PaymentRecord[]> {
+    return this.api.allPages<PaymentRecord>('/pagos');
   }
 
   annulInvoice(id: string): Promise<Invoice> {
