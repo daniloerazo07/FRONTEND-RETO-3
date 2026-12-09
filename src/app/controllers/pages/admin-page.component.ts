@@ -6,6 +6,7 @@ import { AdminService } from '../../models/admin.service';
 import { AuthService } from '../../models/auth.service';
 import { CatalogService } from '../../models/catalog.service';
 import { CustomerService } from '../../models/customer.service';
+import { CartService } from '../../models/cart.service';
 import { NotificationService } from '../../models/notification.service';
 import {
   AdminSummary,
@@ -22,6 +23,7 @@ import {
   ProductionOrder,
   Purchase,
   Role,
+  ShippingRateUpdate,
   ShippingRates,
   StockAlerts,
   StockReservation,
@@ -75,6 +77,7 @@ export class AdminPageComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly admin = inject(AdminService);
   readonly customer = inject(CustomerService);
+  private readonly cart = inject(CartService);
   private readonly catalog = inject(CatalogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -121,6 +124,7 @@ export class AdminPageComponent implements OnInit {
   readonly rolesCatalog = signal<Role[]>([]);
   readonly destinations = signal<DestinationsMap>({});
   readonly shippingRates = signal<ShippingRates | null>(null);
+  readonly savedShippingRate = signal<ShippingRateUpdate | null>(null);
   readonly createdPurchaseId = signal('');
   businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0 };
 
@@ -196,7 +200,14 @@ export class AdminPageComponent implements OnInit {
   onUpdateUserState = (e: { id: string; estado: string }) => this.runMutation(() => this.admin.updateUserState(e.id, e.estado));
   onCreateCity = (e: { provincia: string; ciudad: string }) => this.runMutation(() => this.admin.createCity(e.provincia, e.ciudad));
   onCreateProvince = (provincia: string) => this.runMutation(() => this.admin.createProvince(provincia));
-  onSaveShippingRate = (update: { provincia: string; tarifa: number }) => this.runMutation(() => this.admin.updateShippingRate(update));
+  onSaveShippingRate = (update: ShippingRateUpdate) => this.runMutation(async () => {
+    const saved = await this.admin.updateShippingRate(update);
+    this.cart.applyShippingRate(saved);
+    this.shippingRates.update(current => current && ({
+      ...current, tarifas: { ...current.tarifas, [saved.provincia]: saved.tarifa }
+    }));
+    this.savedShippingRate.set(saved);
+  });
   onSaveBusinessSettings = () => this.runMutation(() => this.admin.updateBusinessSettings(this.businessSettingsDraft));
 
   businessSettingsValid(): boolean {

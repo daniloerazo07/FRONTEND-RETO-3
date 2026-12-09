@@ -5,6 +5,7 @@ import {
   OptionsConfig,
   Role,
   RoleCode,
+  ShippingRateUpdate,
   ShippingRates,
   User
 } from '../../models/domain.model';
@@ -243,6 +244,9 @@ export class AdminUsersTablesViewComponent {
   @Input() config: OptionsConfig | null = null;
   @Input() destinations: DestinationsMap = {};
   @Input() shippingRates: ShippingRates | null = null;
+  @Input() set savedShippingRate(saved: ShippingRateUpdate | null) {
+    if (saved && saved.provincia === this.editingProvince) this.editingProvince = '';
+  }
   @Input() busy = false;
 
   @Output() createUser = new EventEmitter<Record<string, unknown>>();
@@ -250,7 +254,7 @@ export class AdminUsersTablesViewComponent {
   @Output() updateUserState = new EventEmitter<{ id: string; estado: string }>();
   @Output() createCity = new EventEmitter<{ provincia: string; ciudad: string }>();
   @Output() createProvince = new EventEmitter<string>();
-  @Output() saveShippingRate = new EventEmitter<{ provincia: string; tarifa: number }>();
+  @Output() saveShippingRate = new EventEmitter<ShippingRateUpdate>();
 
   newUser = { cedula: '', nombre: '', apellido: '', correo: '', password: '' };
   newUserRoles = new Set<RoleCode>(['EMP']);

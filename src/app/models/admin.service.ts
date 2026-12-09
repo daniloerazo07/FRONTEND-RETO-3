@@ -16,6 +16,7 @@ import {
   RecipeLine,
   Role,
   RoleCode,
+  ShippingRateUpdate,
   StockAlerts,
   StockReservation,
   TableMetadata,
@@ -40,8 +41,8 @@ export class AdminService {
     return this.api.put<{ data: BusinessSettings }>('/admin/configuracion-comercial', settings).then(res => res.data);
   }
 
-  updateShippingRate(update: { provincia: string; tarifa: number }): Promise<unknown> {
-    return this.api.put('/admin/tarifas-envio', update);
+  updateShippingRate(update: ShippingRateUpdate): Promise<ShippingRateUpdate> {
+    return this.api.put<{ data: ShippingRateUpdate }>('/admin/tarifas-envio', update).then(response => response.data);
   }
 
   getAdminProducts(): Promise<Product[]> {

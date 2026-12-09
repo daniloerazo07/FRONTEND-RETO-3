@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiService } from './api.service';
-import { CartState } from './domain.model';
+import { CustomerService } from './customer.service';
+import { CartState, ShippingLocation, ShippingRates } from './domain.model';
 import { NotificationService } from './notification.service';
 
 const EMPTY_CART: CartState = {
@@ -14,18 +15,29 @@ const EMPTY_CART: CartState = {
   actualizado: null
 };
 
+const normalizeLocation = (value: string) =>
+  value.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 @Injectable({ providedIn: 'root' })
 export class CartService {
   private readonly api = inject(ApiService);
+  private readonly customer = inject(CustomerService);
   private readonly notification = inject(NotificationService);
 
   private readonly cartSignal = signal<CartState>(EMPTY_CART);
   private readonly busySignal = signal<boolean>(false);
   private readonly drawerOpenSignal = signal<boolean>(false);
   private readonly feedbackSignal = signal<{ message: string; error: boolean }>({ message: '', error: false });
-  private readonly shipping = signal<number | null>(null);
+  private readonly location = signal<ShippingLocation | null>(null);
+  private readonly rates = signal<ShippingRates | null>(null);
+  private readonly shippingLoadingSignal = signal(false);
+  private readonly shippingFailedSignal = signal(false);
+  private rateRequest?: Promise<void>;
 
-  readonly cart = computed(() => this.quoteShipping(this.shipping()));
+  readonly cart = computed(() => this.quoteShipping(this.shippingRate(this.location())));
+  readonly shippingLoading = this.shippingLoadingSignal.asReadonly();
+  readonly shippingFailed = this.shippingFailedSignal.asReadonly();
+  readonly deliverySelected = computed(() => this.location() !== null);
   readonly busy = this.busySignal.asReadonly();
   readonly drawerOpen = this.drawerOpenSignal.asReadonly();
   readonly feedback = this.feedbackSignal.asReadonly();
@@ -33,6 +45,7 @@ export class CartService {
 
   openDrawer(): void {
     this.drawerOpenSignal.set(true);
+    this.refreshSelectedShipping();
   }
 
   closeDrawer(): void {
@@ -45,12 +58,50 @@ export class CartService {
 
   reset(): void {
     this.cartSignal.set(EMPTY_CART);
-    this.setShipping(null);
+    this.setShippingLocation(null);
     this.clearFeedback();
   }
 
-  setShipping(amount: number | null): void {
-    this.shipping.set(amount);
+  setShippingLocation(location: ShippingLocation | null): void {
+    this.location.set(location);
+  }
+
+  refreshSelectedShipping(): void {
+    if (this.location()) void this.refreshShippingRates().catch(() => undefined);
+  }
+
+  refreshShippingRates(): Promise<void> {
+    if (this.rateRequest) return this.rateRequest;
+    this.shippingLoadingSignal.set(true);
+    this.shippingFailedSignal.set(false);
+    this.rateRequest = this.customer.getShippingRates()
+      .then(rates => this.rates.set(rates))
+      .catch((error: unknown) => {
+        this.rates.set(null);
+        this.shippingFailedSignal.set(true);
+        throw error;
+      })
+      .finally(() => {
+        this.shippingLoadingSignal.set(false);
+        this.rateRequest = undefined;
+      });
+    return this.rateRequest;
+  }
+
+  shippingRate(place: ShippingLocation | null): number | null {
+    const pricing = this.rates();
+    if (!place?.provincia || !place.ciudad || !pricing) return null;
+    const name = normalizeLocation(place.provincia);
+    const province = Object.keys(pricing.tarifas).find(value => normalizeLocation(value) === name);
+    if (province === pricing.gratis.provincia && normalizeLocation(place.ciudad) === normalizeLocation(pricing.gratis.ciudad)) return 0;
+    return province ? pricing.tarifas[province] : null;
+  }
+
+  applyShippingRate(update: { provincia: string; tarifa: number }): void {
+    this.rates.update(current => current && ({
+      ...current,
+      tarifas: { ...current.tarifas, [update.provincia]: update.tarifa }
+    }));
   }
 
   quoteShipping(envio: number | null): CartState {

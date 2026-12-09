@@ -7,7 +7,7 @@ import { AuthService } from '../../models/auth.service';
 import { CartService } from '../../models/cart.service';
 import { CatalogService } from '../../models/catalog.service';
 import { CustomerService } from '../../models/customer.service';
-import { Address, DestinationsMap, ShippingRates } from '../../models/domain.model';
+import { Address, DestinationsMap } from '../../models/domain.model';
 import { NotificationService } from '../../models/notification.service';
 import { formatMoney, todayIso } from '../../models/format.util';
 import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-validation.util';
@@ -72,7 +72,7 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                       </div>
                       <div class="col-md-4">
                         <label class="form-label small" for="addr-city">Ciudad</label>
-                        <select id="addr-city" class="form-select form-select-sm" formControlName="ciudad">
+                        <select id="addr-city" class="form-select form-select-sm" formControlName="ciudad" (change)="refreshShipping()">
                           <option value="">Selecciona ciudad</option>
                           @for (city of cities(); track city) {
                             <option [value]="city">{{ city }}</option>
@@ -133,7 +133,8 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     </div>
                     <div class="col-12">
                       <label class="form-label" for="chk-dir">Dirección guardada</label>
-                      <select id="chk-dir" class="form-select" [class.is-invalid]="fieldInvalid('direccionId')" formControlName="direccionId">
+                      <select id="chk-dir" class="form-select" [class.is-invalid]="fieldInvalid('direccionId')"
+                        formControlName="direccionId" (change)="refreshShipping()">
                         <option value="">Selecciona una dirección</option>
                         @for (addr of addresses(); track addr.id) {
                           <option [value]="addr.id">
@@ -214,7 +215,7 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                   </div>
                   <p class="small text-muted mt-3 mb-3">El pago es simulado; el servidor no procesa ni almacena datos de tarjeta.</p>
                   <button type="submit" class="btn btn-violetta btn-lg w-100"
-                    [disabled]="submitting() || showAddressForm() || savedRate() === null">
+                    [disabled]="submitting() || showAddressForm() || savedRate() === null || cart.shippingLoading()">
                     {{ submitting() ? 'Procesando pago simulado…' : 'Pagar ' + money(cart.cart().total) }}
                   </button>
                 </form>
@@ -239,17 +240,22 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     <span>Subtotal</span><strong>{{ money(quote().subtotal) }}</strong>
                   </div>
                   <div class="d-flex justify-content-between small mb-1">
-                    <span>IVA ({{ quote().ivaPorcentaje }} %)</span><strong>{{ money(quote().iva) }}</strong>
+                    <span>IVA ({{ quote().ivaPorcentaje }} %)</span>
+                    <strong>{{ cart.shippingLoading() ? '…' : money(quote().iva) }}</strong>
                   </div>
                   <div class="d-flex justify-content-between small mb-2">
                     <span>Envío</span>
-                    @if (quote().envio; as fee) { <strong>{{ money(fee) }}</strong> }
+                    @if (cart.shippingLoading()) { <span class="text-muted">Actualizando envío…</span> }
+                    @else if (cart.shippingFailed()) {
+                      <button type="button" class="btn btn-link btn-sm p-0" (click)="refreshShipping()">Reintentar tarifa</button>
+                    }
                     @else if (quote().envio === 0) { <strong>Gratis</strong> }
+                    @else if (quote().envio !== null) { <strong>{{ money(quote().envio!) }}</strong> }
                     @else { <span class="text-muted">Selecciona la provincia y ciudad</span> }
                   </div>
                   <div class="d-flex justify-content-between fs-5 border-top pt-2">
-                    <strong>{{ quote().envio === null ? 'Total sin envío' : 'Total' }}</strong>
-                    <strong class="text-violetta">{{ money(quote().total) }}</strong>
+                    <strong>{{ !cart.shippingLoading() && quote().envio === null ? 'Total sin envío' : 'Total' }}</strong>
+                    <strong class="text-violetta">{{ cart.shippingLoading() ? '…' : money(quote().total) }}</strong>
                   </div>
                 </div>
               </div>
@@ -267,7 +273,6 @@ export class CheckoutPageComponent implements OnInit {
   private readonly catalog = inject(CatalogService);
   private readonly customer = inject(CustomerService);
   private readonly notifications = inject(NotificationService);
-  private readonly shippingRates = signal<ShippingRates | null>(null);
 
   readonly minDate = todayIso();
   readonly addresses = signal<Address[]>([]);
@@ -314,16 +319,18 @@ export class CheckoutPageComponent implements OnInit {
   private readonly chosenAddressId = toSignal(this.checkoutForm.controls.direccionId.valueChanges, { initialValue: '' });
   private readonly draftProvince = toSignal(this.addressForm.controls.provincia.valueChanges, { initialValue: '' });
   private readonly draftCity = toSignal(this.addressForm.controls.ciudad.valueChanges, { initialValue: '' });
-  readonly savedRate = computed(() => this.rateFor(this.addresses().find(row => row.id === Number(this.chosenAddressId()))));
+  private readonly savedAddress = computed(() =>
+    this.addresses().find(row => row.id === Number(this.chosenAddressId())) ?? null);
+  readonly savedRate = computed(() => this.cart.shippingRate(this.savedAddress()));
   readonly quote = computed(() => {
     const amount = this.showAddressForm()
-      ? this.rateFor({ provincia: this.draftProvince(), ciudad: this.draftCity() })
+      ? this.cart.shippingRate({ provincia: this.draftProvince(), ciudad: this.draftCity() })
       : this.savedRate();
     return this.cart.quoteShipping(amount);
   });
 
   constructor() {
-    effect(() => this.cart.setShipping(this.savedRate()));
+    effect(() => this.cart.setShippingLocation(this.savedAddress()));
   }
 
   ngOnInit(): void {
@@ -420,7 +427,7 @@ export class CheckoutPageComponent implements OnInit {
   }
 
   async submitOrder(): Promise<void> {
-    if (this.submitting() || this.showAddressForm() || this.savedRate() === null) return;
+    if (this.submitting() || this.showAddressForm() || this.savedRate() === null || this.cart.shippingLoading()) return;
     if (this.checkoutForm.invalid) {
       this.checkoutForm.markAllAsTouched();
       this.errorMessage.set('Corrige los campos marcados en rojo para continuar.');
@@ -466,7 +473,9 @@ export class CheckoutPageComponent implements OnInit {
       if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500) {
         this.idempotencyKey = '';
         if (error.status === 409) {
-          await Promise.allSettled([this.cart.loadCart(), this.loadShippingRates(), this.loadAddresses(Number(raw.direccionId))]);
+          await Promise.allSettled([
+            this.cart.loadCart(), this.cart.refreshShippingRates(), this.loadAddresses(Number(raw.direccionId))
+          ]);
         }
       }
       this.errorMessage.set(error instanceof Error ? error.message : 'No se pudo completar el pedido.');
@@ -476,12 +485,12 @@ export class CheckoutPageComponent implements OnInit {
   }
 
   private async loadInitialData(): Promise<void> {
+    this.refreshShipping();
     try {
       await this.cart.loadCart();
       const [options, destinations] = await Promise.all([
         this.catalog.loadOptions(),
-        this.customer.getDestinations(),
-        this.loadShippingRates()
+        this.customer.getDestinations()
       ]);
       this.slots.set(options.franjas);
       if (options.franjas.length) {
@@ -495,17 +504,8 @@ export class CheckoutPageComponent implements OnInit {
     }
   }
 
-  private async loadShippingRates(): Promise<void> {
-    this.shippingRates.set(await this.customer.getShippingRates());
-  }
-
-  private rateFor(place: Pick<Address, 'provincia' | 'ciudad'> | undefined): number | null {
-    const pricing = this.shippingRates();
-    if (!place?.provincia || !place.ciudad || !pricing) return null;
-    const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-    const province = Object.keys(pricing.tarifas).find(value => normalize(value) === normalize(place.provincia));
-    if (province === pricing.gratis.provincia && normalize(place.ciudad) === normalize(pricing.gratis.ciudad)) return 0;
-    return province ? pricing.tarifas[province] : null;
+  refreshShipping(): void {
+    void this.cart.refreshShippingRates().catch(() => undefined);
   }
 
   private async loadAddresses(preferredId?: number): Promise<void> {

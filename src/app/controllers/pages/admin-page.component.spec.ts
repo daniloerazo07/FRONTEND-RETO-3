@@ -4,6 +4,7 @@ import { BehaviorSubject } from 'rxjs';
 import { AdminService } from '../../models/admin.service';
 import { AuthService } from '../../models/auth.service';
 import { CatalogService } from '../../models/catalog.service';
+import { CartService } from '../../models/cart.service';
 import { CustomerService } from '../../models/customer.service';
 import { AdminSummary } from '../../models/domain.model';
 import { AdminPageComponent } from './admin-page.component';
@@ -14,19 +15,24 @@ describe('AdminPageComponent', () => {
   let isAdmin: jest.Mock<boolean, []>;
   let getSummary: jest.Mock<Promise<AdminSummary>, []>;
   let listOrders: jest.Mock;
+  let updateShippingRate: jest.Mock;
+  let applyShippingRate: jest.Mock;
 
   beforeEach(() => {
     params = new BehaviorSubject(convertToParamMap({ modulo: 'resumen' }));
     isAdmin = jest.fn(() => true);
     getSummary = jest.fn(async () => summary);
     listOrders = jest.fn(async (page: number) => ({ data: [], page, totalPages: 2 }));
+    updateShippingRate = jest.fn(async (update: { provincia: string; tarifa: number }) => update);
+    applyShippingRate = jest.fn();
     TestBed.configureTestingModule({
       imports: [AdminPageComponent],
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { queryParamMap: params } },
         { provide: AuthService, useValue: { isAdmin, user: () => null } },
-        { provide: AdminService, useValue: { getSummary, listOrders } },
+        { provide: AdminService, useValue: { getSummary, listOrders, updateShippingRate } },
+        { provide: CartService, useValue: { applyShippingRate } },
         { provide: CatalogService, useValue: { loadOptions: async () => null } },
         { provide: CustomerService, useValue: {} }
       ]
@@ -55,6 +61,14 @@ describe('AdminPageComponent', () => {
 
     expect(component.activeTab()).toBe('resumen');
     expect(component.navigation().some(group => group.label === 'Configuración')).toBe(false);
+  });
+
+  it('actualiza inmediatamente la tarifa del carrito al guardar el costo de envío', async () => {
+    const component = TestBed.createComponent(AdminPageComponent).componentInstance;
+    await component.onSaveShippingRate({ provincia: 'Tungurahua', tarifa: 9 });
+
+    expect(updateShippingRate).toHaveBeenCalledWith({ provincia: 'Tungurahua', tarifa: 9 });
+    expect(applyShippingRate).toHaveBeenCalledWith({ provincia: 'Tungurahua', tarifa: 9 });
   });
 
   it('descarta la respuesta anterior cuando el usuario cambia rápidamente de módulo', async () => {

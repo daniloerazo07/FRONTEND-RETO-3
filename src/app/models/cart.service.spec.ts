@@ -59,11 +59,38 @@ describe('CartService', () => {
     await addPromise;
     expect(service.itemCount()).toBe(1);
     expect(service.cart()).toMatchObject({ iva: 7.2, envio: null, total: 55.2 });
-    service.setShipping(3.5);
+    service.setShippingLocation({ provincia: 'Tungurahua', ciudad: 'Ambato' });
+    const initialRates = {
+      tarifas: { Tungurahua: 3.5, Pichincha: 4 },
+      gratis: { provincia: 'Pichincha', ciudad: 'Quito' }
+    };
+    const firstRatesRequest = service.refreshShippingRates();
+    httpMock.expectOne(`${environment.apiBaseUrl}/destinos/tarifas`).flush({ data: initialRates });
+    await firstRatesRequest;
     expect(service.cart()).toMatchObject({ iva: 7.73, envio: 3.5, total: 59.23 });
-    expect(service.quoteShipping(0)).toMatchObject({ iva: 7.2, envio: 0, total: 55.2 });
-    expect(service.cart().envio).toBe(3.5);
+    expect(service.shippingRate({ provincia: 'PICHINCHA', ciudad: 'QUITO' })).toBe(0);
     expect(service.drawerOpen()).toBe(true);
+
+    service.applyShippingRate({ provincia: 'Tungurahua', tarifa: 8 });
+    expect(service.cart()).toMatchObject({ envio: 8, total: 64.4 });
+
+    service.closeDrawer();
+    service.openDrawer();
+    const refreshed = service.refreshShippingRates();
+    expect(service.shippingLoading()).toBe(true);
+    httpMock.expectOne(`${environment.apiBaseUrl}/destinos/tarifas`).flush({
+      data: { ...initialRates, tarifas: { ...initialRates.tarifas, Tungurahua: 9 } }
+    });
+    await refreshed;
+    expect(service.shippingLoading()).toBe(false);
+    expect(service.cart()).toMatchObject({ iva: 8.55, envio: 9, total: 65.55 });
+
+    service.refreshSelectedShipping();
+    const retry = service.refreshShippingRates();
+    httpMock.expectOne(`${environment.apiBaseUrl}/destinos/tarifas`).flush({}, { status: 503, statusText: 'Unavailable' });
+    await expect(retry).rejects.toThrow();
+    expect(service.shippingFailed()).toBe(true);
+    expect(service.cart()).toMatchObject({ envio: null, total: 55.2 });
   });
 
   it('elimina un producto cuando la cantidad baja a 0', async () => {

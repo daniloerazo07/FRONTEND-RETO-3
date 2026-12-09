@@ -11,6 +11,7 @@ import { CartDrawerViewComponent } from './views/cart-drawer/cart-drawer-view.co
   selector: 'app-root',
   standalone: true,
   imports: [RouterOutlet, NavbarViewComponent, FooterViewComponent, CartDrawerViewComponent],
+  host: { '(window:focus)': 'cart.refreshSelectedShipping()' },
   templateUrl: './app.component.html'
 })
 export class AppComponent {

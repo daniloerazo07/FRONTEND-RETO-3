@@ -114,19 +114,23 @@ import { formatDateTime, formatMoney, safeImageUrl } from '../../models/format.u
             </div>
             <div class="d-flex justify-content-between small mb-1">
               <span>IVA ({{ cart.ivaPorcentaje }} %)</span>
-              <strong>{{ money(cart.iva) }}</strong>
+              <strong>{{ shippingPending ? '…' : money(cart.iva) }}</strong>
             </div>
             <div class="d-flex justify-content-between small mb-1">
               <span>Entrega estimada</span>
-              @if (cart.envio === null) {
+              @if (shippingPending) {
+                <span class="text-muted" role="status">Actualizando envío…</span>
+              } @else if (shippingUnavailable) {
+                <button type="button" class="btn btn-link btn-sm p-0" (click)="retryShipping.emit()">Reintentar tarifa</button>
+              } @else if (cart.envio === null) {
                 <span class="text-muted">Al elegir la dirección</span>
               } @else {
                 <strong>{{ cart.envio === 0 ? 'Gratis' : money(cart.envio) }}</strong>
               }
             </div>
             <div class="d-flex justify-content-between fs-5 mb-2">
-              <span class="fw-bold">{{ cart.envio === null ? 'Total sin envío' : 'Total' }}</span>
-              <strong class="text-violetta">{{ money(cart.total) }}</strong>
+              <span class="fw-bold">{{ !shippingPending && cart.envio === null ? 'Total sin envío' : 'Total' }}</span>
+              <strong class="text-violetta">{{ shippingPending ? '…' : money(cart.total) }}</strong>
             </div>
             @if (cart.actualizado) {
               <p class="small text-muted mb-2">Actualizado {{ formatUpdated(cart.actualizado) }}</p>
@@ -160,6 +164,8 @@ export class CartDrawerViewComponent {
   @Input() open = false;
   @Input() busy = false;
   @Input() canShop = false;
+  @Input() shippingPending = false;
+  @Input() shippingUnavailable = false;
   @Input() feedback: { message: string; error: boolean } = { message: '', error: false };
 
   @Output() closeDrawer = new EventEmitter<void>();
@@ -167,6 +173,7 @@ export class CartDrawerViewComponent {
   @Output() removeItem = new EventEmitter<string>();
   @Output() clearCart = new EventEmitter<void>();
   @Output() goToCheckout = new EventEmitter<void>();
+  @Output() retryShipping = new EventEmitter<void>();
 
   money = formatMoney;
   img = safeImageUrl;

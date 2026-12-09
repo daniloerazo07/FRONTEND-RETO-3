@@ -74,7 +74,17 @@ export interface BusinessSettings {
 
 export interface ShippingRates {
   tarifas: Record<string, number>;
-  gratis: { provincia: string; ciudad: string };
+  gratis: ShippingLocation;
+}
+
+export interface ShippingLocation {
+  provincia: string;
+  ciudad: string;
+}
+
+export interface ShippingRateUpdate {
+  provincia: string;
+  tarifa: number;
 }
 
 export interface CartItem {
