@@ -9,7 +9,7 @@ it('consulta pagos por cliente, estado y fecha de confirmación en Ecuador', () 
     referencia: 'TRANSFER-01', observacion: null
   };
   view.payments = [confirmed, { ...confirmed, id: 2, estado: 'PENDIENTE', fechaConfirmacion: null }];
-  view.draft = { busqueda: 'maria', metodo: 'TRANSFERENCIA', estado: 'CONFIRMADO', desde: '2026-12-09', hasta: '2026-12-09' };
+  view.draft = { busqueda: 'maria', estado: 'CONFIRMADO', desde: '2026-12-09', hasta: '2026-12-09' };
   expect(view.filteredPayments()).toHaveLength(2);
   view.applyFilter();
   expect(view.filteredPayments()).toEqual([confirmed]);

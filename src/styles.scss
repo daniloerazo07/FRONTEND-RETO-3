@@ -131,6 +131,63 @@ app-admin-page :is(h1, h2, h3) {
   margin: 0.75rem 0 0;
 }
 
+.admin-panel-card {
+  border-radius: .75rem;
+  overflow: hidden;
+}
+
+.admin-panel-card > .card-header {
+  padding: .85rem 1rem;
+}
+
+.admin-table-scroll {
+  container-type: inline-size;
+}
+
+.admin-table-scroll > .table {
+  margin-bottom: 0;
+  vertical-align: middle;
+}
+
+.admin-table-scroll > .table > thead > tr > th {
+  background: var(--violetta-50);
+  color: var(--violetta-700);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.admin-table-scroll > .table > :is(thead, tbody) > tr > :is(th, td) {
+  padding: .7rem .85rem;
+  overflow-wrap: break-word;
+}
+
+.admin-table-scroll > .table > tbody > tr > .admin-table-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--bs-secondary-color);
+}
+
+.admin-table-scroll > .table > tbody > tr > .admin-table-detail {
+  padding: 0;
+  background: var(--stone-50);
+}
+
+.admin-table-detail > .admin-table-panel {
+  position: sticky;
+  inset-inline-start: 0;
+  max-width: 100cqi;
+  padding: 1rem;
+}
+
+.admin-table-scroll time,
+.admin-table-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-table-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
 .app-notification {
   z-index: 1090;
   max-width: 100%;

@@ -10,11 +10,12 @@ import {
   StockReservation
 } from '../../models/domain.model';
 import { formatCalendarDate, formatDateTime } from '../../models/format.util';
+import { AdminTableComponent } from './admin-table.component';
 
 @Component({
   selector: 'app-admin-inventory-view',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AdminTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="inventory-nav" aria-label="Secciones de inventario">
@@ -43,7 +44,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     </nav>
 
     @if (activeSection === 'nuevo' && isAdmin) {
-      <div class="card shadow-sm">
+      <div class="admin-panel-card card shadow-sm">
         <div class="card-header bg-white"><strong>Nuevo componente / insumo</strong></div>
         <div class="card-body">
           <p class="small text-muted">Registra una flor u otro material que se compra, almacena y usa para fabricar arreglos.</p>
@@ -104,7 +105,6 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     }
 
     @if (activeSection === 'saldos') {
-      <h2 id="inventory-balance-title" class="h5 mb-3">Saldos de inventario</h2>
       <details class="record-query mb-3">
         <summary>Consultar registros de saldos</summary>
         <form class="record-query__content" aria-label="Filtrar saldos" (ngSubmit)="applyComponentFilter()">
@@ -152,29 +152,31 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
           <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredComponents().length) }}</p>
         </form>
       </details>
-      <div class="table-responsive inventory-balances mb-4" role="region" aria-labelledby="inventory-balance-title" tabindex="0">
-      <table class="table align-middle mb-0">
-        <thead class="table-light">
-          <tr><th scope="col">Componente</th><th scope="col">Unidad</th><th scope="col" class="text-end">Físico</th><th scope="col" class="text-end">Utilizable</th><th scope="col" class="text-end">Reservado</th><th scope="col" class="text-end">Disponible</th><th scope="col" class="text-end">Mínimo</th></tr>
-        </thead>
-        <tbody>
-          @for (c of filteredComponents(); track c.id) {
-            <tr>
-              <td>{{ c.nombre }} <span class="text-muted small">({{ c.id }})</span></td>
-              <td>{{ c.unidad }}</td>
-              <td class="text-end">{{ c.stock.fisico }}</td>
-              <td class="text-end">{{ c.stock.utilizable }}</td>
-              <td class="text-end">{{ c.stock.reservado }}</td>
-              <td class="text-end fw-bold text-violetta">{{ c.stock.disponible }}</td>
-              <td class="text-end">{{ c.stockMinimo }}</td>
-            </tr>
-          }
-          @if (!filteredComponents().length) {
-            <tr><td colspan="7" class="text-center text-muted">No hay saldos que coincidan con el filtro.</td></tr>
-          }
-        </tbody>
-      </table>
-      </div>
+      <app-admin-table heading="Saldos de inventario" class="mb-4">
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Componente</th><th scope="col">Unidad</th><th scope="col" class="text-end">Físico</th><th scope="col" class="text-end">Utilizable</th><th scope="col" class="text-end">Reservado</th><th scope="col" class="text-end">Disponible</th><th scope="col" class="text-end">Mínimo</th></tr>
+          </thead>
+          <tbody>
+            @for (c of filteredComponents(); track c.id) {
+              <tr>
+                <th scope="row">
+                  <div>{{ c.nombre }}</div>
+                  <div class="small text-muted fw-normal">{{ c.id }}</div>
+                </th>
+                <td>{{ unitLabel(c.unidad) }}</td>
+                <td class="text-end admin-table-number">{{ c.stock.fisico }}</td>
+                <td class="text-end admin-table-number">{{ c.stock.utilizable }}</td>
+                <td class="text-end admin-table-number">{{ c.stock.reservado }}</td>
+                <td class="text-end fw-bold text-violetta admin-table-number">{{ c.stock.disponible }}</td>
+                <td class="text-end admin-table-number">{{ c.stockMinimo }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="admin-table-empty">No hay saldos que coincidan con el filtro.</td></tr>
+            }
+          </tbody>
+        </table>
+      </app-admin-table>
     }
 
     @if (activeSection === 'lotes') {
@@ -235,7 +237,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     }
 
     @if (activeSection === 'ajustes') {
-    <div class="card mb-4 shadow-sm">
+    <div class="admin-panel-card card mb-4 shadow-sm">
       <div class="card-header bg-white"><strong>Registrar ajuste de inventario</strong></div>
       <div class="card-body">
         <div class="row g-2 align-items-end">
@@ -326,23 +328,26 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
         <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredLots().length) }}</p>
       </div>
     </details>
-    <h4 class="h6">Lotes y caducidad</h4>
-    <div class="table-responsive mb-4">
-      <table class="table table-sm table-bordered bg-white align-middle">
-        <thead class="table-light">
-          <tr><th>Lote</th><th>Componente</th><th>Saldo</th><th>Ingreso</th><th>Vence</th><th>Observación</th></tr>
+    <app-admin-table heading="Registros de lote" class="mb-4">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Lote</th><th scope="col">Componente</th><th scope="col" class="text-end">Saldo</th>
+            <th scope="col">Ingreso</th><th scope="col">Vence</th><th scope="col">Observación</th></tr>
         </thead>
         <tbody>
           @for (lot of filteredLots(); track lot.id) {
             <tr>
-              <td>{{ lot.id }}</td>
+              <th scope="row" class="text-violetta">{{ lot.id }}</th>
               <td>{{ lot.componenteId }}</td>
-              <td>{{ lot.saldo }}</td>
-              <td>{{ calendar(lot.fechaIngreso) }}</td>
-              <td>{{ lot.fechaCaducidad ? calendar(lot.fechaCaducidad) : 'Sin vencimiento' }}</td>
+              <td class="text-end admin-table-number">{{ lot.saldo }}</td>
+              <td class="text-nowrap"><time [attr.datetime]="lot.fechaIngreso">{{ calendar(lot.fechaIngreso) }}</time></td>
+              <td class="text-nowrap">
+                @if (lot.fechaCaducidad; as expiry) { <time [attr.datetime]="expiry">{{ calendar(expiry) }}</time> }
+                @else { <span class="text-muted">Sin vencimiento</span> }
+              </td>
               <td>
-                <div class="input-group input-group-sm">
-                  <input class="form-control" [ngModel]="lotNotes[lot.id] ?? lot.observacion ?? ''"
+                <div class="inventory-note input-group input-group-sm">
+                  <input class="form-control" [ngModel]="lotNotes[lot.id] ?? lot.observacion ?? ''" [attr.aria-label]="'Observación del lote ' + lot.id"
                     (ngModelChange)="lotNotes[lot.id] = $event" maxlength="300">
                   <button type="button" class="btn btn-outline-primary" [disabled]="busy"
                     (click)="noteLot.emit({ id: lot.id, observacion: lotNotes[lot.id] ?? lot.observacion ?? '' })">
@@ -351,13 +356,12 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
                 </div>
               </td>
             </tr>
-          }
-          @if (!filteredLots().length) {
-            <tr><td colspan="6" class="text-center text-muted">No hay lotes que coincidan con el filtro.</td></tr>
+          } @empty {
+            <tr><td colspan="6" class="admin-table-empty">No hay lotes que coincidan con el filtro.</td></tr>
           }
         </tbody>
       </table>
-    </div>
+    </app-admin-table>
     }
 
     @if (activeSection === 'kardex') {
@@ -415,23 +419,25 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
         <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredMovements().length) }}</p>
       </div>
     </details>
-    <div class="table-responsive mb-4">
-      <table class="table table-sm table-bordered bg-white align-middle">
-        <thead class="table-light">
-          <tr><th>Fecha</th><th>Lote</th><th>Tipo</th><th>Cantidad</th><th>Pedido</th><th>Motivo</th><th>Observación</th></tr>
+    <app-admin-table heading="Movimientos de inventario" class="mb-4">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Fecha</th><th scope="col">Lote</th><th scope="col">Tipo</th><th scope="col" class="text-end">Cantidad</th>
+            <th scope="col">Pedido</th><th scope="col">Motivo</th><th scope="col">Observación</th></tr>
         </thead>
         <tbody>
           @for (mov of filteredMovements(); track mov.id) {
             <tr>
-              <td class="small">{{ date(mov.fecha) }}</td>
-              <td>{{ mov.loteId }}</td>
-              <td>{{ mov.tipo }}</td>
-              <td>{{ mov.cantidad }}</td>
+              <td class="text-nowrap"><time [attr.datetime]="mov.fecha">{{ date(mov.fecha) }}</time></td>
+              <th scope="row" class="text-violetta">{{ mov.loteId }}</th>
+              <td>{{ movementTypeLabel(mov.tipo) }}</td>
+              <td class="text-end admin-table-number">{{ mov.cantidad }}</td>
               <td>{{ mov.pedidoId || '—' }}</td>
               <td class="small">{{ mov.motivo || '—' }}</td>
               <td>
-                <div class="input-group input-group-sm">
+                <div class="inventory-note input-group input-group-sm">
                   <input class="form-control" [ngModel]="moveNotes[mov.id] ?? mov.referencia ?? ''"
+                    [attr.aria-label]="'Observación del movimiento ' + mov.id"
                     (ngModelChange)="moveNotes[mov.id] = $event" maxlength="50">
                   <button type="button" class="btn btn-outline-primary" [disabled]="busy"
                     (click)="noteMovement.emit({ id: mov.id, observacion: moveNotes[mov.id] ?? mov.referencia ?? '' })">
@@ -440,13 +446,12 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
                 </div>
               </td>
             </tr>
-          }
-          @if (!filteredMovements().length) {
-            <tr><td colspan="7" class="text-center text-muted">No hay movimientos que coincidan con el filtro.</td></tr>
+          } @empty {
+            <tr><td colspan="7" class="admin-table-empty">No hay movimientos que coincidan con el filtro.</td></tr>
           }
         </tbody>
       </table>
-    </div>
+    </app-admin-table>
     }
 
     @if (activeSection === 'reservas') {
@@ -490,19 +495,27 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
         <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredReservations().length) }}</p>
       </div>
     </details>
-    <div class="table-responsive mb-4">
-      <table class="table table-sm table-bordered bg-white">
-        <thead class="table-light"><tr><th>Pedido</th><th>Componente</th><th>Cantidad</th><th>Estado</th></tr></thead>
+    <app-admin-table heading="Reservas de inventario" class="mb-4">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Pedido</th><th scope="col">Componente</th><th scope="col" class="text-end">Cantidad</th>
+            <th scope="col">Estado</th></tr>
+        </thead>
         <tbody>
-          @for (r of filteredReservations(); track $index) {
-            <tr><td>{{ r.pedidoId }}</td><td>{{ r.componenteId }}</td><td>{{ r.cantidad }}</td><td>{{ r.estado }}</td></tr>
-          }
-          @if (!filteredReservations().length) {
-            <tr><td colspan="4" class="text-center text-muted">No hay reservas que coincidan con el filtro.</td></tr>
+          @for (r of filteredReservations(); track r.pedidoId + ':' + r.componenteId) {
+            <tr>
+              <th scope="row" class="text-violetta">{{ r.pedidoId }}</th>
+              <td>{{ r.componenteId }}</td>
+              <td class="text-end admin-table-number">{{ r.cantidad }}</td>
+              <td><span class="badge rounded-pill" [class.text-bg-success]="r.estado === 'ACTIVA'"
+                [class.text-bg-secondary]="r.estado !== 'ACTIVA'">{{ reservationStateLabel(r.estado) }}</span></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="admin-table-empty">No hay reservas que coincidan con el filtro.</td></tr>
           }
         </tbody>
       </table>
-    </div>
+    </app-admin-table>
     }
 
   `,
@@ -515,16 +528,8 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
       border-radius: .5rem;
     }
 
-    .inventory-balances {
-      border: 1px solid var(--bs-border-color);
-      border-radius: .5rem;
-      background: #fff;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .inventory-balances th,
-    .inventory-balances td {
-      padding: .65rem .75rem;
+    .inventory-note {
+      min-width: 10rem;
     }
   `]
 })

@@ -31,11 +31,12 @@ import {
   User,
   Vendor
 } from '../../models/domain.model';
-import { formatMoney } from '../../models/format.util';
+import { formatDateTime, formatMoney, orderStateLabel } from '../../models/format.util';
 import { AdminInventoryViewComponent } from '../../views/admin/admin-inventory-view.component';
 import { AdminOperationsViewComponent } from '../../views/admin/admin-operations-view.component';
 import { AdminPaymentsViewComponent } from '../../views/admin/admin-payments-view.component';
 import { AdminProductsViewComponent } from '../../views/admin/admin-products-view.component';
+import { AdminTableComponent } from '../../views/admin/admin-table.component';
 import { AdminUsersTablesViewComponent } from '../../views/admin/admin-users-tables-view.component';
 import { OrderCardViewComponent } from '../../views/order-card/order-card-view.component';
 
@@ -69,6 +70,7 @@ type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][n
     RouterLink,
     OrderCardViewComponent,
     AdminProductsViewComponent,
+    AdminTableComponent,
     AdminInventoryViewComponent,
     AdminOperationsViewComponent,
     AdminPaymentsViewComponent,
@@ -138,7 +140,10 @@ export class AdminPageComponent implements OnInit {
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
   readonly orderProduction = signal<Record<string, ProductionOrder | undefined>>({});
+  openOrderId = '';
   money = formatMoney;
+  date = formatDateTime;
+  orderLabel = orderStateLabel;
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => { this.loadVersion += 1; });
@@ -147,6 +152,7 @@ export class AdminPageComponent implements OnInit {
       const key = this.resolveModule(params.get('modulo'));
       if (key === this.activeTab() && (this.moduleReady() || this.loading())) return;
       this.activeTab.set(key);
+      this.openOrderId = '';
       this.page.set(1);
       this.moduleReady.set(false);
       this.feedback.set('');
@@ -165,7 +171,17 @@ export class AdminPageComponent implements OnInit {
 
   changeOrderPage(page: number): void {
     if (page >= 1 && page <= this.orderPages() && !this.loading() && !this.busy()) {
+      this.openOrderId = '';
       void this.loadCurrentModule(page);
+    }
+  }
+
+  orderStatusClass(state: string): string {
+    switch (state) {
+      case 'ENTREGADO': return 'text-bg-success';
+      case 'CANCELADO': return 'text-bg-danger';
+      case 'PENDIENTE_PAGO': return 'text-bg-warning';
+      default: return 'text-bg-primary';
     }
   }
 

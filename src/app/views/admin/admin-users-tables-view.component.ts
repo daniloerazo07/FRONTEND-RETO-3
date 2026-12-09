@@ -10,11 +10,12 @@ import {
   User
 } from '../../models/domain.model';
 import { formatMoney } from '../../models/format.util';
+import { AdminTableComponent } from './admin-table.component';
 
 @Component({
   selector: 'app-admin-users-tables-view',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AdminTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (section === 'usuarios') {
@@ -191,13 +192,13 @@ import { formatMoney } from '../../models/format.util';
         </div>
       </details>
       <p class="small text-muted">La tarifa aplica a las ciudades de cada provincia. Quito tiene envío gratis.</p>
-      <div class="table-responsive">
-        <table class="table table-sm table-bordered bg-white">
-          <thead class="table-light"><tr><th scope="col">Provincia</th><th scope="col">Ciudades disponibles</th><th scope="col">Precio de envío (USD)</th></tr></thead>
+      <app-admin-table heading="Provincias y tarifas de envío">
+        <table class="table">
+          <thead><tr><th scope="col">Provincia</th><th scope="col">Ciudades disponibles</th><th scope="col">Precio de envío (USD)</th></tr></thead>
           <tbody>
             @for (entry of filteredDestinations(); track entry.province) {
-              <tr class="align-middle">
-                <th scope="row">{{ entry.province }}</th>
+              <tr>
+                <th scope="row" class="text-violetta">{{ entry.province }}</th>
                 <td>{{ entry.cities.join(', ') || 'Sin ciudades registradas' }}</td>
                 <td>
                   @if (editingProvince === entry.province) {
@@ -213,20 +214,19 @@ import { formatMoney } from '../../models/format.util';
                     </form>
                   } @else {
                     <div class="d-flex align-items-center gap-2">
-                      <span>{{ money(shippingRates?.tarifas?.[entry.province] ?? 0) }}</span>
+                      <span class="fw-semibold text-nowrap admin-table-number">{{ money(shippingRates?.tarifas?.[entry.province] ?? 0) }}</span>
                       <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy || !shippingRates"
                         [attr.aria-label]="'Editar precio de envío de ' + entry.province" (click)="editShippingRate(entry.province)">Editar</button>
                     </div>
                   }
                 </td>
               </tr>
-            }
-            @if (!filteredDestinations().length) {
-              <tr><td colspan="3" class="text-center text-muted">No hay zonas que coincidan con el filtro.</td></tr>
+            } @empty {
+              <tr><td colspan="3" class="admin-table-empty">No hay zonas que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
-      </div>
+      </app-admin-table>
     }
 
   `

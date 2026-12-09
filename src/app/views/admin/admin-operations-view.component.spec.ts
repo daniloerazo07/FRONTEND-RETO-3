@@ -23,6 +23,22 @@ describe('AdminOperationsViewComponent record filters', () => {
     expect(component.openVendorId).toBe('');
   });
 
+  it('ordena al final los proveedores inactivos, incluso al filtrar por componente', () => {
+    const component = new AdminOperationsViewComponent();
+    const links = [{ componenteId: 'ROSA', estado: 'A' }];
+    component.vendors = [
+      { id: '1', estado: 'I', proveedorComponenteList: links },
+      { id: '2', estado: 'A', proveedorComponenteList: links },
+      { id: '3', estado: 'I', proveedorComponenteList: links },
+      { id: '4', estado: 'A', proveedorComponenteList: [] }
+    ] as Vendor[];
+
+    expect(component.filteredVendors().map(vendor => vendor.id)).toEqual(['2', '4', '1', '3']);
+    component.vendorFilterDraft.componenteId = 'ROSA';
+    component.applyVendorFilter();
+    expect(component.filteredVendors().map(vendor => vendor.id)).toEqual(['2', '1', '3']);
+  });
+
   it('registra dos componentes y sus lotes en una sola recepción', () => {
     const component = new AdminOperationsViewComponent();
     component.components = [

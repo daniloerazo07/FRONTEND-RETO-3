@@ -9,26 +9,28 @@ import { formatCalendarDate, formatDateTime, formatMoney, orderStateLabel } from
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="card mb-3 shadow-sm">
-      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div>
-          <strong>Pedido #{{ order.id }}</strong>
-          <span class="badge ms-2" [class.text-bg-success]="order.estado === 'ENTREGADO'"
-            [class.text-bg-danger]="order.estado === 'CANCELADO'"
-            [class.text-bg-primary]="order.estado !== 'ENTREGADO' && order.estado !== 'CANCELADO'">
-            {{ label(order.estado) }}
-          </span>
+    <div [class]="embedded ? '' : 'card mb-3 shadow-sm'">
+      @if (!embedded) {
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <strong>Pedido #{{ order.id }}</strong>
+            <span class="badge ms-2" [class.text-bg-success]="order.estado === 'ENTREGADO'"
+              [class.text-bg-danger]="order.estado === 'CANCELADO'"
+              [class.text-bg-primary]="order.estado !== 'ENTREGADO' && order.estado !== 'CANCELADO'">
+              {{ label(order.estado) }}
+            </span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <strong>{{ money(order.total) }}</strong>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expanded = !expanded">
+              {{ expanded ? 'Ocultar' : 'Ver detalle' }}
+            </button>
+          </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <strong>{{ money(order.total) }}</strong>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expanded = !expanded">
-            {{ expanded ? 'Ocultar' : 'Ver detalle' }}
-          </button>
-        </div>
-      </div>
+      }
 
-      @if (expanded) {
-        <div class="card-body">
+      @if (embedded || expanded) {
+        <div [class.card-body]="!embedded">
           <p class="small text-muted mb-2">
             Fecha: {{ date(order.fecha) }}
             @if (operator && order.comprador) {
@@ -213,6 +215,7 @@ import { formatCalendarDate, formatDateTime, formatMoney, orderStateLabel } from
 export class OrderCardViewComponent {
   @Input({ required: true }) order!: Order;
   @Input() operator = false;
+  @Input() embedded = false;
   @Input() busy = false;
   @Input() expanded = false;
   @Input() invoice: Invoice | null = null;

@@ -60,6 +60,38 @@ describe('AdminPageComponent', () => {
     expect(component.page()).toBe(2);
   });
 
+  it('abre la gestión de un pedido debajo de su fila y conserva la acción de producción', async () => {
+    params.next(convertToParamMap({ modulo: 'pedidos' }));
+    listOrders.mockResolvedValueOnce({
+      data: [{
+        id: 'PED-1', fecha: '2026-12-09T12:00:00Z', estado: 'CONFIRMADO', total: 28,
+        entrega: { tipo: 'RETIRO', fechaProgramada: '2026-12-09' }, items: [], historial: [], pagos: []
+      }], page: 1, totalPages: 1
+    });
+    const fixture = TestBed.createComponent(AdminPageComponent);
+    const production = jest.spyOn(fixture.componentInstance, 'onLoadProduction').mockResolvedValue();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const view: HTMLElement = fixture.nativeElement;
+    const manage = view.querySelector<HTMLButtonElement>('[aria-label="Gestionar pedido PED-1"]')!;
+    expect(manage.getAttribute('aria-expanded')).toBe('false');
+    manage.click();
+    fixture.detectChanges();
+
+    const detail = view.querySelector('#order-panel-PED-1')!;
+    expect(detail.closest('td')?.colSpan).toBe(6);
+    const showProduction = Array.from(detail.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Ver orden de producción'))!;
+    showProduction.click();
+    expect(production).toHaveBeenCalledWith('PED-1');
+
+    manage.click();
+    fixture.detectChanges();
+    expect(view.querySelector('#order-panel-PED-1')).toBeNull();
+  });
+
   it('resuelve las secciones de configuración solo para el administrador', () => {
     isAdmin.mockReturnValue(false);
     params.next(convertToParamMap({ modulo: 'usuarios' }));

@@ -110,24 +110,67 @@
         }
 
         @case ('pedidos') {
-          @for (order of orders(); track order.id) {
-            <app-order-card-view
-              [order]="order"
-              [operator]="true"
-              [busy]="busy()"
-              [invoice]="orderInvoices()[order.id] ?? null"
-              [production]="orderProduction()[order.id] ?? null"
-              (advanceState)="onAdvanceOrder($event)"
-              (cancelOrder)="onCancelOrder($event.orderId)"
-              (loadInvoice)="onLoadInvoice($event)"
-              (loadProduction)="onLoadProduction($event)"
-              (emitInvoice)="onEmitInvoice($event)"
-            />
-          } @empty {
-            <p class="alert alert-light border" role="status">No hay pedidos para mostrar.</p>
-          }
+          <app-admin-table heading="Registro de pedidos">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Pedido</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="text-end">Total</th>
+                  <th scope="col" class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (order of orders(); track order.id) {
+                  <tr>
+                    <th scope="row" class="text-violetta">{{ order.id }}</th>
+                    <td>
+                      @if (order.comprador; as buyer) { {{ buyer.nombre }} {{ buyer.apellido }} } @else { — }
+                    </td>
+                    <td class="text-nowrap"><time [attr.datetime]="order.fecha">{{ date(order.fecha) }}</time></td>
+                    <td><span class="badge rounded-pill" [class]="orderStatusClass(order.estado)">{{ orderLabel(order.estado) }}</span></td>
+                    <td class="text-end text-nowrap fw-semibold admin-table-number">{{ money(order.total) }}</td>
+                    <td class="text-end">
+                      <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
+                        [attr.aria-expanded]="openOrderId === order.id"
+                        [attr.aria-label]="(openOrderId === order.id ? 'Cerrar pedido ' : 'Gestionar pedido ') + order.id"
+                        [attr.aria-controls]="openOrderId === order.id ? 'order-panel-' + order.id : null"
+                        (click)="openOrderId = openOrderId === order.id ? '' : order.id">
+                        {{ openOrderId === order.id ? 'Cerrar' : 'Gestionar' }}
+                      </button>
+                    </td>
+                  </tr>
+                  @if (openOrderId === order.id) {
+                    <tr>
+                      <td colspan="6" class="admin-table-detail">
+                        <div class="admin-table-panel" [id]="'order-panel-' + order.id">
+                          <app-order-card-view
+                            [order]="order"
+                            [operator]="true"
+                            [embedded]="true"
+                            [busy]="busy()"
+                            [invoice]="orderInvoices()[order.id] ?? null"
+                            [production]="orderProduction()[order.id] ?? null"
+                            (advanceState)="onAdvanceOrder($event)"
+                            (cancelOrder)="onCancelOrder($event.orderId)"
+                            (loadInvoice)="onLoadInvoice($event)"
+                            (loadProduction)="onLoadProduction($event)"
+                            (emitInvoice)="onEmitInvoice($event)"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr><td colspan="6" class="admin-table-empty">No hay pedidos para mostrar.</td></tr>
+                }
+              </tbody>
+            </table>
+          </app-admin-table>
           @if (orderPages() > 1) {
-            <nav class="d-flex flex-wrap gap-2 align-items-center justify-content-between" aria-label="Páginas de pedidos">
+            <nav class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-3" aria-label="Páginas de pedidos">
               <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1 || loading() || busy()"
                 (click)="changeOrderPage(page() - 1)">Anterior</button>
               <span class="small text-muted" aria-live="polite">Página {{ page() }} de {{ orderPages() }}</span>

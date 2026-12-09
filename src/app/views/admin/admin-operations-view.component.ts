@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   ComponentStock,
@@ -8,11 +9,12 @@ import {
   Vendor
 } from '../../models/domain.model';
 import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../../models/format.util';
+import { AdminTableComponent } from './admin-table.component';
 
 @Component({
   selector: 'app-admin-operations-view',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TitleCasePipe, AdminTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (section === 'proveedores') {
@@ -84,55 +86,74 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
         </div>
       </details>
 
-      @if (!filteredVendors().length) {
-        <div class="alert alert-light border">No hay proveedores que coincidan con estos filtros.</div>
-      }
-
-      @for (v of filteredVendors(); track v.id) {
-        <div class="card mb-2 shadow-sm">
-          <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div>
-                <strong>{{ v.razonSocial }} · {{ v.id }} ({{ v.estado === 'A' ? 'Activo' : 'Inactivo' }})</strong>
-                <div class="small text-muted">{{ vendorTenureLabel(v) }}</div>
-              </div>
-              @if (v.estado === 'A') {
-                <button type="button" class="btn btn-sm btn-violetta" [attr.aria-expanded]="openVendorId === v.id"
-                  [disabled]="busy" (click)="toggleVendor(v)">
-                  {{ openVendorId === v.id ? 'Cerrar' : 'Gestionar insumos' }}
-                </button>
-              }
-            </div>
-            @if (v.estado === 'A' && openVendorId === v.id) {
-              <fieldset class="border-top pt-3 mt-3" [disabled]="busy">
-                <legend class="visually-hidden">Insumos asociados de {{ v.razonSocial }}</legend>
-                <div class="d-flex flex-wrap gap-3 mb-3">
-                  @for (comp of activeComponents; track comp.id) {
-                    <label class="form-check-label small">
-                      <input type="checkbox" class="form-check-input me-1" [checked]="vendorCompDraft.has(comp.id)"
-                        (change)="toggleVendorComponent(comp.id)">
-                      {{ comp.nombre }}
-                    </label>
-                  } @empty {
-                    <span class="small text-muted">No hay insumos activos.</span>
-                  }
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                  <button type="button" class="btn btn-sm btn-leaf"
-                    (click)="submitVendorComponents(v.id)">
-                    Guardar insumos asociados
-                  </button>
-                  @if (isAdmin) {
-                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="deactivateVendor.emit(v.id)">
-                      Dar de baja
+      <app-admin-table heading="Registro de proveedores">
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Proveedor</th><th scope="col">Antigüedad comercial</th><th scope="col">Estado</th>
+              <th scope="col" class="text-end">Acción</th></tr>
+          </thead>
+          <tbody>
+            @for (v of filteredVendors(); track v.id) {
+              <tr>
+                <th scope="row">
+                  <div>{{ v.razonSocial }}</div>
+                  <div class="small text-muted fw-normal">{{ v.id }}</div>
+                </th>
+                <td>{{ vendorTenureLabel(v) }}</td>
+                <td>
+                  <span class="badge rounded-pill" [class.text-bg-success]="v.estado === 'A'"
+                    [class.text-bg-secondary]="v.estado !== 'A'">{{ v.estado === 'A' ? 'Activo' : 'Inactivo' }}</span>
+                </td>
+                <td class="text-end">
+                  @if (v.estado === 'A') {
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
+                      [attr.aria-expanded]="openVendorId === v.id"
+                      [attr.aria-label]="(openVendorId === v.id ? 'Cerrar insumos de ' : 'Gestionar insumos de ') + v.razonSocial"
+                      [attr.aria-controls]="openVendorId === v.id ? 'vendor-panel-' + v.id : null"
+                      [disabled]="busy" (click)="toggleVendor(v)">
+                      {{ openVendorId === v.id ? 'Cerrar' : 'Gestionar insumos' }}
                     </button>
-                  }
-                </div>
-              </fieldset>
+                  } @else { <span class="text-muted">—</span> }
+                </td>
+              </tr>
+              @if (v.estado === 'A' && openVendorId === v.id) {
+                <tr>
+                  <td colspan="4" class="admin-table-detail">
+                    <div class="admin-table-panel" [id]="'vendor-panel-' + v.id">
+                      <fieldset [disabled]="busy">
+                        <legend class="h6 fw-semibold mb-3">Insumos asociados de {{ v.razonSocial }}</legend>
+                        <div class="d-flex flex-wrap gap-3 mb-3">
+                          @for (comp of activeComponents; track comp.id) {
+                            <label class="form-check-label small">
+                              <input type="checkbox" class="form-check-input me-1" [checked]="vendorCompDraft.has(comp.id)"
+                                (change)="toggleVendorComponent(comp.id)">
+                              {{ comp.nombre }}
+                            </label>
+                          } @empty {
+                            <span class="small text-muted">No hay insumos activos.</span>
+                          }
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                          <button type="button" class="btn btn-sm btn-leaf" (click)="submitVendorComponents(v.id)">
+                            Guardar insumos asociados
+                          </button>
+                          @if (isAdmin) {
+                            <button type="button" class="btn btn-sm btn-outline-danger" (click)="deactivateVendor.emit(v.id)">
+                              Dar de baja
+                            </button>
+                          }
+                        </div>
+                      </fieldset>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr><td colspan="4" class="admin-table-empty">No hay proveedores que coincidan con estos filtros.</td></tr>
             }
-          </div>
-        </div>
-      }
+          </tbody>
+        </table>
+      </app-admin-table>
     }
 
     @if (section === 'compras') {
@@ -366,29 +387,31 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
           <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredDeliveries().length) }}</p>
         </div>
       </details>
-      <div class="table-responsive">
-        <table class="table table-sm table-bordered bg-white">
-          <thead class="table-light">
-            <tr><th>Pedido</th><th>Fecha prevista</th><th>Modalidad</th><th>Franja</th><th>Destinatario</th><th>Ciudad</th><th>Fecha real</th></tr>
+      <app-admin-table heading="Agenda de entregas">
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Pedido</th><th scope="col">Fecha prevista</th><th scope="col">Modalidad</th>
+              <th scope="col">Franja</th><th scope="col">Destinatario</th><th scope="col">Ciudad</th><th scope="col">Fecha real</th></tr>
           </thead>
           <tbody>
             @for (d of filteredDeliveries(); track d.pedidoId) {
               <tr>
-                <td>{{ d.pedidoId }}</td>
-                <td>{{ calendar(d.fechaProgramada) }}</td>
-                <td>{{ d.tipo }}</td>
-                <td>{{ d.franja || '—' }}</td>
+                <th scope="row" class="text-violetta">{{ d.pedidoId }}</th>
+                <td class="text-nowrap"><time [attr.datetime]="d.fechaProgramada">{{ calendar(d.fechaProgramada) }}</time></td>
+                <td>{{ d.tipo === 'DOMICILIO' ? 'Domicilio' : 'Retiro' }}</td>
+                <td>{{ d.franja ? (d.franja | titlecase) : '—' }}</td>
                 <td>{{ d.nombreDestinatario || '—' }}</td>
                 <td>{{ d.ciudad || '—' }}</td>
-                <td>{{ date(d.fechaReal) }}</td>
+                <td class="text-nowrap">
+                  @if (d.fechaReal; as delivered) { <time [attr.datetime]="delivered">{{ date(delivered) }}</time> } @else { — }
+                </td>
               </tr>
-            }
-            @if (!filteredDeliveries().length) {
-              <tr><td colspan="7" class="text-center text-muted">No hay entregas que coincidan con el filtro.</td></tr>
+            } @empty {
+              <tr><td colspan="7" class="admin-table-empty">No hay entregas que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
-      </div>
+      </app-admin-table>
     }
 
     @if (section === 'facturas') {
@@ -440,20 +463,24 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
           <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredInvoices().length) }}</p>
         </div>
       </details>
-      <div class="table-responsive">
-        <table class="table table-sm table-bordered bg-white align-middle">
-          <thead class="table-light">
-            <tr><th>Factura</th><th>Pedido</th><th>Emisión</th><th>Importe</th><th>Estado</th><th>Acción</th></tr>
+      <app-admin-table heading="Registro de facturas">
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Factura</th><th scope="col">Pedido</th><th scope="col">Emisión</th>
+              <th scope="col" class="text-end">Importe</th><th scope="col">Estado</th><th scope="col" class="text-end">Acción</th></tr>
           </thead>
           <tbody>
             @for (inv of filteredInvoices(); track inv.id) {
               <tr>
-                <td>{{ inv.id }}</td>
+                <th scope="row" class="text-violetta">{{ inv.id }}</th>
                 <td>{{ inv.pedidoId }}</td>
-                <td>{{ date(inv.fecha) }}</td>
-                <td>{{ money(inv.total) }}</td>
-                <td>{{ inv.estado }}</td>
+                <td class="text-nowrap"><time [attr.datetime]="inv.fecha">{{ date(inv.fecha) }}</time></td>
+                <td class="text-end text-nowrap fw-semibold admin-table-number">{{ money(inv.total) }}</td>
                 <td>
+                  <span class="badge rounded-pill" [class.text-bg-success]="inv.estado === 'EMITIDA'"
+                    [class.text-bg-secondary]="inv.estado === 'ANULADA'">{{ inv.estado === 'EMITIDA' ? 'Emitida' : 'Anulada' }}</span>
+                </td>
+                <td class="text-end">
                   @if (inv.estado === 'EMITIDA') {
                     <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="annulInvoice.emit(inv.id)">
                       Anular
@@ -461,13 +488,12 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
                   } @else { — }
                 </td>
               </tr>
-            }
-            @if (!filteredInvoices().length) {
-              <tr><td colspan="6" class="text-center text-muted">No hay facturas que coincidan con el filtro.</td></tr>
+            } @empty {
+              <tr><td colspan="6" class="admin-table-empty">No hay facturas que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
-      </div>
+      </app-admin-table>
     }
   `
 })
@@ -541,7 +567,7 @@ export class AdminOperationsViewComponent {
       if (filter.antiguedad === 'MAS_TRES') return years >= 3;
       if (filter.antiguedad === 'UNO_TRES') return years >= 1 && years < 3;
       return years < 1;
-    });
+    }).sort((a, b) => Number(a.estado === 'I') - Number(b.estado === 'I'));
   }
 
   filteredPurchases(): Purchase[] {

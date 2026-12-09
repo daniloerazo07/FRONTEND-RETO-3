@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ComponentStock, OptionsConfig, Product, RecipeLine } from '../../models/domain.model';
-import { formatMoney } from '../../models/format.util';
+import { formatMoney, safeImageUrl } from '../../models/format.util';
+import { AdminTableComponent } from './admin-table.component';
 
 @Component({
   selector: 'app-admin-products-view',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AdminTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isAdmin) {
@@ -173,127 +174,156 @@ import { formatMoney } from '../../models/format.util';
       </form>
     </details>
 
-    @for (product of filteredProducts(); track product.id) {
-      <div class="card mb-2 shadow-sm">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div>
-            <strong>{{ product.id }} · {{ product.nombre }}</strong>
-            <span class="ms-2 text-violetta fw-bold">{{ money(product.precio) }}</span>
-            <span class="badge ms-2" [class.text-bg-success]="product.estado === 'A'" [class.text-bg-secondary]="product.estado !== 'A'">
-              {{ product.estado === 'A' ? 'Activo' : 'Inactivo' }}
-            </span>
-            <span class="small text-muted ms-2">Fabricables: {{ product.cantidadFabricable }}</span>
-          </div>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleEdit(product)">
-            {{ openId === product.id ? 'Cerrar' : (isAdmin ? 'Gestionar' : 'Ver receta') }}
-          </button>
-        </div>
-
-        @if (openId === product.id) {
-          <div class="card-body">
-            @if (isAdmin && editDraft) {
-              <div class="row g-2 mb-3">
-                <div class="col-md-5">
-                  <label class="form-label small" [for]="'edit-name-' + product.id">Nombre</label>
-                  <input [id]="'edit-name-' + product.id" class="form-control form-control-sm" [(ngModel)]="editDraft.nombre">
+    <app-admin-table heading="Catálogo de arreglos">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Arreglo</th>
+            <th scope="col" class="text-end">Precio</th>
+            <th scope="col" class="text-end">Fabricables</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of filteredProducts(); track product.id) {
+            <tr>
+              <th scope="row">
+                <div class="d-flex align-items-center gap-2">
+                  <img [src]="productImage(product.imagen)" alt="" loading="lazy" width="44" height="44"
+                    class="object-fit-cover rounded-2 border flex-shrink-0">
+                  <div>
+                    <div>{{ product.nombre }}</div>
+                    <div class="small text-muted fw-normal">{{ product.id }}</div>
+                  </div>
                 </div>
-                <div class="col-md-5">
-                  <label class="form-label small" [for]="'edit-img-' + product.id">Imagen</label>
-                  <input [id]="'edit-img-' + product.id" class="form-control form-control-sm" [(ngModel)]="editDraft.imagen">
-                </div>
-                <div class="col-md-2">
-                  <label class="form-label small" [for]="'edit-est-' + product.id">Estado</label>
-                  <select [id]="'edit-est-' + product.id" class="form-select form-select-sm" [(ngModel)]="editDraft.estado">
-                    @for (st of config?.estados ?? []; track st[0]) {
-                      <option [value]="st[0]">{{ st[1] }}</option>
-                    }
-                  </select>
-                </div>
-                <div class="col-12">
-                  <label class="form-label small" [for]="'edit-desc-' + product.id">Descripción</label>
-                  <input [id]="'edit-desc-' + product.id" class="form-control form-control-sm" [(ngModel)]="editDraft.descripcion">
-                </div>
-              </div>
-              <div class="d-flex flex-wrap gap-3 mb-3">
-                @for (occ of config?.ocasiones ?? []; track occ.id) {
-                  <label class="form-check-label small">
-                    <input
-                      type="checkbox"
-                      class="form-check-input me-1"
-                      [checked]="editCategories.has(occ.id)"
-                      (change)="toggleSet(editCategories, occ.id)"
-                    >
-                    {{ occ.nombre }}
-                  </label>
-                }
-              </div>
-              <div class="d-flex flex-wrap gap-2 mb-3">
-                <button type="button" class="btn btn-sm btn-leaf" [disabled]="busy" (click)="submitUpdate(product.id)">
-                  Guardar cambios
+              </th>
+              <td class="text-end text-nowrap fw-semibold admin-table-number">{{ money(product.precio) }}</td>
+              <td class="text-end admin-table-number">{{ product.cantidadFabricable }}</td>
+              <td>
+                <span class="badge rounded-pill" [class.text-bg-success]="product.estado === 'A'"
+                  [class.text-bg-secondary]="product.estado !== 'A'">{{ product.estado === 'A' ? 'Activo' : 'Inactivo' }}</span>
+              </td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" (click)="toggleEdit(product)"
+                  [attr.aria-expanded]="openId === product.id"
+                  [attr.aria-controls]="openId === product.id ? 'product-panel-' + product.id : null"
+                  [attr.aria-label]="(openId === product.id ? 'Cerrar' : (isAdmin ? 'Gestionar' : 'Ver receta de')) + ' ' + product.nombre">
+                  {{ openId === product.id ? 'Cerrar' : (isAdmin ? 'Gestionar' : 'Ver receta') }}
                 </button>
-                @if (product.estado === 'A') {
-                  <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="deactivateProduct.emit(product.id)">
-                    Dar de baja
-                  </button>
-                }
-              </div>
+              </td>
+            </tr>
+            @if (openId === product.id) {
+              <tr>
+                <td colspan="5" class="admin-table-detail">
+                  <div class="admin-table-panel" [id]="'product-panel-' + product.id">
+                    @if (isAdmin && editDraft) {
+                      <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                          <label class="form-label small" [for]="'edit-name-' + product.id">Nombre</label>
+                          <input [id]="'edit-name-' + product.id" class="form-control form-control-sm" [(ngModel)]="editDraft.nombre">
+                        </div>
+                        <div class="col-md-5">
+                          <label class="form-label small" [for]="'edit-img-' + product.id">Imagen</label>
+                          <input [id]="'edit-img-' + product.id" class="form-control form-control-sm" [(ngModel)]="editDraft.imagen">
+                        </div>
+                        <div class="col-md-2">
+                          <label class="form-label small" [for]="'edit-est-' + product.id">Estado</label>
+                          <select [id]="'edit-est-' + product.id" class="form-select form-select-sm" [(ngModel)]="editDraft.estado">
+                            @for (st of config?.estados ?? []; track st[0]) {
+                              <option [value]="st[0]">{{ st[1] }}</option>
+                            }
+                          </select>
+                        </div>
+                        <div class="col-12">
+                          <label class="form-label small" [for]="'edit-desc-' + product.id">Descripción</label>
+                          <input [id]="'edit-desc-' + product.id" class="form-control form-control-sm" [(ngModel)]="editDraft.descripcion">
+                        </div>
+                      </div>
+                      <div class="d-flex flex-wrap gap-3 mb-3">
+                        @for (occ of config?.ocasiones ?? []; track occ.id) {
+                          <label class="form-check-label small">
+                            <input
+                              type="checkbox"
+                              class="form-check-input me-1"
+                              [checked]="editCategories.has(occ.id)"
+                              (change)="toggleSet(editCategories, occ.id)"
+                            >
+                            {{ occ.nombre }}
+                          </label>
+                        }
+                      </div>
+                      <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-leaf" [disabled]="busy" (click)="submitUpdate(product.id)">
+                          Guardar cambios
+                        </button>
+                        @if (product.estado === 'A') {
+                          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="deactivateProduct.emit(product.id)">
+                            Dar de baja
+                          </button>
+                        }
+                      </div>
 
-              <hr>
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <strong class="small">Insumos por cada arreglo</strong>
-                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addRecipeRow(editRecipe)">
-                  + Componente
-                </button>
-              </div>
-              <p class="form-text">La cantidad indica lo que consume una unidad del arreglo; no es el precio. Los tallos, unidades y paquetes deben ser enteros. Solo los metros aceptan fracciones.</p>
-              @for (line of editRecipe; track $index) {
-                <div class="row g-2 mb-2 align-items-center">
-                  <div class="col-md-6">
-                    <label class="form-label small" [for]="'edit-recipe-component-' + product.id + '-' + $index">Insumo</label>
-                    <select [id]="'edit-recipe-component-' + product.id + '-' + $index" class="form-select form-select-sm"
-                      [ngModel]="line.componenteId" (ngModelChange)="setRecipeComponent(line, $event)">
-                      @for (comp of activeComponents; track comp.id) {
-                        <option [value]="comp.id">{{ comp.nombre }} · {{ unitLabel(comp.unidad) }}</option>
+                      <hr>
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small">Insumos por cada arreglo</strong>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addRecipeRow(editRecipe)">
+                          + Componente
+                        </button>
+                      </div>
+                      <p class="form-text">La cantidad indica lo que consume una unidad del arreglo; no es el precio. Los tallos, unidades y paquetes deben ser enteros. Solo los metros aceptan fracciones.</p>
+                      @for (line of editRecipe; track $index) {
+                        <div class="row g-2 mb-2 align-items-center">
+                          <div class="col-md-6">
+                            <label class="form-label small" [for]="'edit-recipe-component-' + product.id + '-' + $index">Insumo</label>
+                            <select [id]="'edit-recipe-component-' + product.id + '-' + $index" class="form-select form-select-sm"
+                              [ngModel]="line.componenteId" (ngModelChange)="setRecipeComponent(line, $event)">
+                              @for (comp of activeComponents; track comp.id) {
+                                <option [value]="comp.id">{{ comp.nombre }} · {{ unitLabel(comp.unidad) }}</option>
+                              }
+                            </select>
+                          </div>
+                          <div class="col-md-4">
+                            <label class="form-label small" [for]="'edit-recipe-quantity-' + product.id + '-' + $index">{{ quantityLabel(line.componenteId) }}</label>
+                            <input [id]="'edit-recipe-quantity-' + product.id + '-' + $index" type="number"
+                              [min]="quantityMin(line.componenteId)" [max]="quantityMax(line.componenteId)" [step]="quantityStep(line.componenteId)"
+                              class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                            @if (line.componenteId) {
+                              <div class="form-text">Disponible: {{ quantityMax(line.componenteId) }} {{ quantityUnitLabel(line.componenteId) }}.</div>
+                            }
+                          </div>
+                          <div class="col-md-2">
+                            <button type="button" class="btn btn-sm btn-outline-danger w-100"
+                              [disabled]="editRecipe.length <= 1"
+                              (click)="editRecipe.splice($index, 1)">
+                              Quitar
+                            </button>
+                          </div>
+                        </div>
                       }
-                    </select>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small" [for]="'edit-recipe-quantity-' + product.id + '-' + $index">{{ quantityLabel(line.componenteId) }}</label>
-                    <input [id]="'edit-recipe-quantity-' + product.id + '-' + $index" type="number"
-                      [min]="quantityMin(line.componenteId)" [max]="quantityMax(line.componenteId)" [step]="quantityStep(line.componenteId)"
-                      class="form-control form-control-sm" [(ngModel)]="line.cantidad">
-                    @if (line.componenteId) {
-                      <div class="form-text">Disponible: {{ quantityMax(line.componenteId) }} {{ quantityUnitLabel(line.componenteId) }}.</div>
+                      @if (!recipeIsValid(editRecipe)) {
+                        <p class="small text-danger mb-2">{{ recipeValidationMessage(editRecipe) }}</p>
+                      }
+                      <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy || !recipeIsValid(editRecipe)" (click)="submitRecipe(product.id)">
+                        Guardar receta y recalcular PVP
+                      </button>
+                    } @else {
+                      <ul class="small mb-0">
+                        @for (line of product.receta ?? []; track line.componenteId) {
+                          <li>{{ line.cantidad }} × {{ componentName(line.componenteId) }}</li>
+                        }
+                      </ul>
                     }
                   </div>
-                  <div class="col-md-2">
-                    <button type="button" class="btn btn-sm btn-outline-danger w-100"
-                      [disabled]="editRecipe.length <= 1"
-                      (click)="editRecipe.splice($index, 1)">
-                      Quitar
-                    </button>
-                  </div>
-                </div>
-              }
-              @if (!recipeIsValid(editRecipe)) {
-                <p class="small text-danger mb-2">{{ recipeValidationMessage(editRecipe) }}</p>
-              }
-              <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy || !recipeIsValid(editRecipe)" (click)="submitRecipe(product.id)">
-                Guardar receta y recalcular PVP
-              </button>
-            } @else {
-              <ul class="small mb-0">
-                @for (line of product.receta ?? []; track line.componenteId) {
-                  <li>{{ line.cantidad }} × {{ componentName(line.componenteId) }}</li>
-                }
-              </ul>
+                </td>
+              </tr>
             }
-          </div>
-        }
-      </div>
-    } @empty {
-      <p class="text-muted" role="status">No hay arreglos que coincidan con los filtros.</p>
-    }
+          } @empty {
+            <tr><td colspan="5" class="admin-table-empty">No hay arreglos que coincidan con los filtros.</td></tr>
+          }
+        </tbody>
+      </table>
+    </app-admin-table>
   `
 })
 export class AdminProductsViewComponent {
@@ -337,6 +367,7 @@ export class AdminProductsViewComponent {
   editRecipe: RecipeLine[] = [];
 
   money = formatMoney;
+  productImage = safeImageUrl;
 
   filteredProducts(): Product[] {
     const { texto, ocasion, estado } = this.productFilter;
