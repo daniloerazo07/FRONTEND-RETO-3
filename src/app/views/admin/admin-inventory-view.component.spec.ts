@@ -73,6 +73,27 @@ describe('AdminInventoryViewComponent', () => {
     expect(component.filteredComponents().map(item => item.id)).toEqual(['CINTA']);
   });
 
+  it('muestra los proveedores que trajeron el componente y filtra por compras registradas', () => {
+    const purchase = (id: string, name: string, componentId: string, estado: Purchase['estado'] = 'REGISTRADA'): Purchase => ({
+      id, proveedorId: name, fecha: '2026-12-09', numeroDocumento: null, observacion: null, estado,
+      proveedor: { id: name, razonSocial: name },
+      detalleCompraList: [{ componenteId: componentId, cantidad: 10, precioUnitario: 1,
+        componente: { nombre: componentId }, loteList: [{ id: 'LOT-' + id, cantidadRecibida: 10 }] }]
+    });
+    fixture.componentRef.setInput('purchases', [purchase('UNO', 'Finca A', 'ROSA'), purchase('DOS', 'Finca B', 'ROSA'),
+      purchase('TRES', 'Finca A', 'ROSA'), purchase('CUATRO', 'Finca C', 'CINTA', 'ANULADA')]);
+    fixture.detectChanges();
+
+    const view: HTMLElement = fixture.nativeElement;
+    expect(view.querySelector('table tbody')?.textContent).toContain('Finca A, Finca B');
+    expect(view.querySelector('#component-filter-supplier')?.textContent).not.toContain('Finca C');
+    component.componentFilterDraft.proveedorId = 'Finca B';
+    component.applyComponentFilter();
+    expect(component.filteredComponents().map(item => item.id)).toEqual(['ROSA']);
+    component.clearComponentFilter();
+    expect(component.filteredComponents()).toHaveLength(2);
+  });
+
   it('muestra los criterios de saldos y lotes con un solo clic en Consultar registros', () => {
     const view: HTMLElement = fixture.nativeElement;
     for (const [section, selector] of [['Saldos', '#component-filter-id'], ['Lotes y caducidad', '#lot-filter-code']]) {

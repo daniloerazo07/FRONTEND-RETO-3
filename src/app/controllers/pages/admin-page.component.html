@@ -110,7 +110,50 @@
         }
 
         @case ('pedidos') {
-          <app-admin-order-form [busy]="busy()" (registered)="onOrderRegistered($event)" />
+          <details class="record-query mb-3">
+            <summary>Consultar pedidos</summary>
+            <form class="record-query__content" (ngSubmit)="applyOrderFilters()">
+              <div class="row g-3">
+                <div class="col-md-6 col-lg-3">
+                  <label class="form-label small" for="order-filter-id">Código de pedido</label>
+                  <input id="order-filter-id" name="pedidoId" class="form-control" maxlength="15" [(ngModel)]="orderFilterDraft.pedidoId">
+                </div>
+                <div class="col-md-6 col-lg-5">
+                  <label class="form-label small" for="order-filter-customer">Cliente</label>
+                  <input id="order-filter-customer" name="cliente" class="form-control" maxlength="150"
+                    placeholder="Nombre o correo" [(ngModel)]="orderFilterDraft.cliente">
+                </div>
+                <div class="col-md-6 col-lg-4">
+                  <label class="form-label small" for="order-filter-state">Estado</label>
+                  <select id="order-filter-state" name="estado" class="form-select" [(ngModel)]="orderFilterDraft.estado">
+                    <option value="">Todos los estados</option>
+                    @for (state of orderStates; track state) { <option [value]="state">{{ orderLabel(state) }}</option> }
+                  </select>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                  <label class="form-label small" for="order-filter-from">Fecha desde</label>
+                  <input id="order-filter-from" name="desde" class="form-control" type="date" [(ngModel)]="orderFilterDraft.desde">
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                  <label class="form-label small" for="order-filter-to">Fecha hasta</label>
+                  <input id="order-filter-to" name="hasta" class="form-control" type="date" [(ngModel)]="orderFilterDraft.hasta">
+                </div>
+                <div class="col-lg-6 align-self-end d-flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-violetta" [disabled]="loading() || busy() || !orderDateRangeValid()">Buscar registros</button>
+                  <button type="button" class="btn btn-outline-secondary" [disabled]="loading() || busy()" (click)="clearOrderFilters()">
+                    Limpiar filtros
+                  </button>
+                </div>
+              </div>
+              @if (!orderDateRangeValid()) {
+                <p class="small text-danger mt-2 mb-0" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>
+              }
+              <p class="record-query__result" aria-live="polite">
+                @if (loading()) { Consultando pedidos… }
+                @else { {{ orderTotal() }} {{ orderTotal() === 1 ? 'pedido encontrado' : 'pedidos encontrados' }} }
+              </p>
+            </form>
+          </details>
           <app-admin-table heading="Registro de pedidos">
             <table class="table">
               <thead>
@@ -165,7 +208,7 @@
                     </tr>
                   }
                 } @empty {
-                  <tr><td colspan="6" class="admin-table-empty">No hay pedidos para mostrar.</td></tr>
+                  <tr><td colspan="6" class="admin-table-empty">No hay pedidos que coincidan con la consulta.</td></tr>
                 }
               </tbody>
             </table>

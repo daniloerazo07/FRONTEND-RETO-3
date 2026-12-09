@@ -20,6 +20,7 @@ import {
   OptionsConfig,
   Order,
   OrderDelivery,
+  OrderFilters,
   PaymentRecord,
   Product,
   ProductionOrder,
@@ -36,7 +37,6 @@ import {
 import { formatDateTime, formatMoney, orderStateLabel } from '../../models/format.util';
 import { AdminInventoryViewComponent } from '../../views/admin/admin-inventory-view.component';
 import { AdminOperationsViewComponent } from '../../views/admin/admin-operations-view.component';
-import { AdminOrderFormComponent } from '../../views/admin/admin-order-form.component';
 import { AdminPaymentsViewComponent } from '../../views/admin/admin-payments-view.component';
 import { AdminProductsViewComponent } from '../../views/admin/admin-products-view.component';
 import { AdminRestockDialogComponent } from '../../views/admin/admin-restock-dialog.component';
@@ -66,6 +66,7 @@ const MODULE_GROUPS = [
   ] }
 ] as const;
 type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][number]['key'];
+const emptyOrderFilters: OrderFilters = { pedidoId: '', cliente: '', estado: '', desde: '', hasta: '' };
 
 @Component({
   selector: 'app-admin-page',
@@ -80,7 +81,6 @@ type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][n
     AdminTableComponent,
     AdminInventoryViewComponent,
     AdminOperationsViewComponent,
-    AdminOrderFormComponent,
     AdminPaymentsViewComponent,
     AdminUsersTablesViewComponent
   ],
@@ -100,6 +100,7 @@ export class AdminPageComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private loadVersion = 0;
   private restockVersion = 0;
+  private orderFilters: OrderFilters = { ...emptyOrderFilters };
 
   readonly overview = OVERVIEW;
   readonly navigation = computed(() =>
@@ -115,6 +116,7 @@ export class AdminPageComponent implements OnInit {
   });
   readonly page = signal(1);
   readonly orderPages = signal(1);
+  readonly orderTotal = signal(0);
   readonly moduleReady = signal(false);
   readonly moduleError = signal('');
   readonly optionsError = signal('');
@@ -154,6 +156,8 @@ export class AdminPageComponent implements OnInit {
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
   readonly orderProduction = signal<Record<string, ProductionOrder | undefined>>({});
   openOrderId = '';
+  orderFilterDraft = { ...emptyOrderFilters };
+  readonly orderStates = ['PENDIENTE_PAGO', 'CONFIRMADO', 'EN_PREPARACION', 'LISTO_ENVIO', 'ENVIADO', 'ENTREGADO', 'CANCELADO'];
   money = formatMoney;
   date = formatDateTime;
   orderLabel = orderStateLabel;
@@ -196,6 +200,24 @@ export class AdminPageComponent implements OnInit {
     }
   }
 
+  orderDateRangeValid(): boolean {
+    const { desde, hasta } = this.orderFilterDraft;
+    return !desde || !hasta || desde <= hasta;
+  }
+
+  applyOrderFilters(): void {
+    if (!this.orderDateRangeValid() || this.loading() || this.busy()) return;
+    this.orderFilters = { ...this.orderFilterDraft };
+    this.openOrderId = '';
+    this.page.set(1);
+    void this.loadCurrentModule(1);
+  }
+
+  clearOrderFilters(): void {
+    this.orderFilterDraft = { ...emptyOrderFilters };
+    this.applyOrderFilters();
+  }
+
   orderStatusClass(state: string): string {
     switch (state) {
       case 'ENTREGADO': return 'text-bg-success';
@@ -236,12 +258,6 @@ export class AdminPageComponent implements OnInit {
       this.restockOffer.set(null);
     }, undefined, message => this.restockError.set(message));
   };
-  onOrderRegistered(order: Order): void {
-    this.notifications.saved(`Pedido ${order.id} registrado.`);
-    this.openOrderId = '';
-    void this.loadCurrentModule(1);
-    void this.loadRestockOffers();
-  }
   onAdvanceOrder = (e: { orderId: string; estado: string }) =>
     this.saveOrder(e.orderId, () => this.admin.advanceOrderState(e.orderId, { estado: e.estado }));
   onCancelOrder = (orderId: string) => this.saveOrder(orderId, () => this.customer.cancelOrder(orderId));
@@ -400,11 +416,12 @@ export class AdminPageComponent implements OnInit {
           break;
         }
         case 'pedidos': {
-          const result = await this.admin.listOrders(page);
+          const result = await this.admin.listOrders(page, undefined, this.orderFilters);
           commit(() => {
             this.orders.set(result.data);
             this.page.set(result.page);
             this.orderPages.set(result.totalPages || 1);
+            this.orderTotal.set(result.total);
           });
           break;
         }

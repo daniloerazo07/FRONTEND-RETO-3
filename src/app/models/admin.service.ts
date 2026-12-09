@@ -1,16 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from './api.service';
 import {
-  Address,
   AdminSummary,
   BusinessSettings,
   ComponentStock,
   InventoryMovement,
   Invoice,
   Lot,
-  ManualOrderInput,
   Order,
-  OrderCustomer,
+  OrderFilters,
   OrderDelivery,
   PagedResponse,
   PaymentRecord,
@@ -74,20 +72,12 @@ export class AdminService {
     return this.api.patch<void>(`/productos/${encodeURIComponent(id)}/reactivacion`, { aceptar });
   }
 
-  listOrders(page = 1, limit = 12): Promise<PagedResponse<Order>> {
-    return this.api.get<PagedResponse<Order>>(`/pedidos?limit=${limit}&page=${page}`);
-  }
-
-  listOrderCustomers(): Promise<OrderCustomer[]> {
-    return this.api.allPages<OrderCustomer>('/pedidos/clientes');
-  }
-
-  listOrderAddresses(customerId: string): Promise<Address[]> {
-    return this.api.get<{ data: Address[] }>(`/pedidos/clientes/${encodeURIComponent(customerId)}/direcciones`).then(res => res.data);
-  }
-
-  registerOrder(input: ManualOrderInput, key: string): Promise<Order> {
-    return this.api.post<{ data: Order }>('/pedidos/registro', input, key).then(res => res.data);
+  listOrders(page = 1, limit = 12, filters?: OrderFilters): Promise<PagedResponse<Order>> {
+    const query = new URLSearchParams({ limit: String(limit), page: String(page) });
+    for (const [field, value] of Object.entries(filters ?? {})) {
+      if (value.trim()) query.set(field, value.trim());
+    }
+    return this.api.get<PagedResponse<Order>>(`/pedidos?${query}`);
   }
 
   getProductionOrder(id: string): Promise<ProductionOrder> {

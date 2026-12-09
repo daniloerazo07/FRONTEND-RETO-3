@@ -120,6 +120,15 @@ import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
               </select>
             </div>
             <div class="col-md-6 col-lg-3">
+              <label class="form-label small" for="component-filter-supplier">Proveedor</label>
+              <select id="component-filter-supplier" name="proveedor" class="form-select" [(ngModel)]="componentFilterDraft.proveedorId">
+                <option value="">Todos los proveedores</option>
+                @for (supplier of componentSupplierOptions; track supplier.id) {
+                  <option [value]="supplier.id">{{ supplier.razonSocial }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-6 col-lg-3">
               <label class="form-label small" for="component-filter-unit">Unidad de medida</label>
               <select id="component-filter-unit" name="unidad" class="form-select" [(ngModel)]="componentFilterDraft.unidad">
                 <option value="">Todas las unidades</option>
@@ -156,7 +165,9 @@ import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
       <app-admin-table heading="Saldos de inventario" class="mb-4">
         <table class="table">
           <thead>
-            <tr><th scope="col">Componente</th><th scope="col">Unidad</th><th scope="col" class="text-end">Físico</th><th scope="col" class="text-end">Utilizable</th><th scope="col" class="text-end">Reservado</th><th scope="col" class="text-end">Disponible</th><th scope="col" class="text-end">Mínimo</th></tr>
+            <tr><th scope="col">Componente</th><th scope="col">Proveedor</th><th scope="col">Unidad</th><th scope="col" class="text-end">Físico</th>
+              <th scope="col" class="text-end">Utilizable</th><th scope="col" class="text-end">Reservado</th>
+              <th scope="col" class="text-end">Disponible</th><th scope="col" class="text-end">Mínimo</th></tr>
           </thead>
           <tbody>
             @for (c of filteredComponents(); track c.id) {
@@ -165,6 +176,7 @@ import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
                   <div>{{ c.nombre }}</div>
                   <div class="small text-muted fw-normal">{{ c.id }}</div>
                 </th>
+                <td>{{ componentSuppliers(c.id) }}</td>
                 <td>{{ unitLabel(c.unidad) }}</td>
                 <td class="text-end admin-table-number">{{ c.stock.fisico }}</td>
                 <td class="text-end admin-table-number">{{ c.stock.utilizable }}</td>
@@ -173,7 +185,7 @@ import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
                 <td class="text-end admin-table-number">{{ c.stockMinimo }}</td>
               </tr>
             } @empty {
-              <tr><td colspan="7" class="admin-table-empty">No hay saldos que coincidan con el filtro.</td></tr>
+              <tr><td colspan="8" class="admin-table-empty">No hay saldos que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
@@ -578,8 +590,10 @@ export class AdminInventoryViewComponent implements OnChanges {
   expiryFormSaved: AdminFormSave | null = null;
   lotNotes: Record<string, string | undefined> = {};
   moveNotes: Record<number, string | undefined> = {};
-  componentFilterDraft = { componenteId: '', unidad: '', tipo: '', estado: '' };
-  componentFilter = { componenteId: '', unidad: '', tipo: '', estado: '' };
+  private readonly suppliersByComponent = new Map<string, Map<string, string>>();
+  componentSupplierOptions: Purchase['proveedor'][] = [];
+  componentFilterDraft = { componenteId: '', proveedorId: '', unidad: '', tipo: '', estado: '' };
+  componentFilter = { ...this.componentFilterDraft };
   lotFilterDraft = { codigo: '', detalleCompra: '', caducidad: '', utilizable: '' };
   lotFilter = { codigo: '', detalleCompra: '', caducidad: '', utilizable: '' };
   movementFilterDraft = { tipo: '', loteId: '', pedidoId: '', desde: '', hasta: '' };
@@ -591,11 +605,33 @@ export class AdminInventoryViewComponent implements OnChanges {
   calendar = formatCalendarDate;
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['purchases']) this.indexPurchaseSuppliers();
     if (!changes['config'] || !this.config) return;
     this.adjust.tipo ||= this.config.ajustes[0] ?? '';
     this.newComp.tipo ||= this.config.tiposComponente[0] ?? '';
     this.newComp.unidad ||= this.config.unidades[0] ?? '';
     this.newComp.perecible ||= this.config.perecible[0]?.[0] ?? '';
+  }
+
+  private indexPurchaseSuppliers(): void {
+    this.suppliersByComponent.clear();
+    const suppliers = new Map<string, Purchase['proveedor']>();
+    for (const purchase of this.purchases) {
+      if (purchase.estado !== 'REGISTRADA') continue;
+      for (const detail of purchase.detalleCompraList) {
+        if (Number(detail.cantidad) <= 0) continue;
+        const componentSuppliers = this.suppliersByComponent.get(detail.componenteId) ?? new Map<string, string>();
+        componentSuppliers.set(purchase.proveedorId, purchase.proveedor.razonSocial);
+        this.suppliersByComponent.set(detail.componenteId, componentSuppliers);
+        suppliers.set(purchase.proveedorId, purchase.proveedor);
+      }
+    }
+    this.componentSupplierOptions = [...suppliers.values()].sort((a, b) => a.razonSocial.localeCompare(b.razonSocial, 'es'));
+  }
+
+  componentSuppliers(id: string): string {
+    const suppliers = this.suppliersByComponent.get(id);
+    return suppliers ? [...suppliers.values()].sort((a, b) => a.localeCompare(b, 'es')).join(', ') : '—';
   }
 
   joinNames(list: { nombre: string }[]): string {
@@ -657,6 +693,7 @@ export class AdminInventoryViewComponent implements OnChanges {
     const filter = this.componentFilter;
     return this.components.filter(component =>
       (!filter.componenteId || component.id === filter.componenteId) &&
+      (!filter.proveedorId || this.suppliersByComponent.get(component.id)?.has(filter.proveedorId)) &&
       (!filter.unidad || component.unidad === filter.unidad) &&
       (!filter.tipo || component.tipo === filter.tipo) &&
       (!filter.estado || component.estado === filter.estado)
@@ -698,7 +735,7 @@ export class AdminInventoryViewComponent implements OnChanges {
 
   applyComponentFilter(): void { this.componentFilter = { ...this.componentFilterDraft }; }
   clearComponentFilter(): void {
-    this.componentFilterDraft = { componenteId: '', unidad: '', tipo: '', estado: '' };
+    this.componentFilterDraft = { componenteId: '', proveedorId: '', unidad: '', tipo: '', estado: '' };
     this.componentFilter = { ...this.componentFilterDraft };
   }
   applyLotFilter(): void { this.lotFilter = { ...this.lotFilterDraft }; }

@@ -28,7 +28,7 @@ describe('AdminPageComponent', () => {
     params = new BehaviorSubject(convertToParamMap({ modulo: 'resumen' }));
     isAdmin = jest.fn(() => true);
     getSummary = jest.fn(async () => summary);
-    listOrders = jest.fn(async (page: number) => ({ data: [], page, totalPages: 2 }));
+    listOrders = jest.fn(async (page: number) => ({ data: [], page, totalPages: 2, total: 15 }));
     updateShippingRate = jest.fn(async (update: { provincia: string; tarifa: number }) => update);
     applyShippingRate = jest.fn();
     listPayments = jest.fn(async () => []);
@@ -59,10 +59,10 @@ describe('AdminPageComponent', () => {
     await Promise.resolve();
 
     expect(component.activeModuleLabel()).toBe('Pedidos');
-    expect(listOrders).toHaveBeenCalledWith(1);
+    expect(listOrders).toHaveBeenCalledWith(1, undefined, expect.objectContaining({ estado: '' }));
     component.changeOrderPage(2);
     await Promise.resolve();
-    expect(listOrders).toHaveBeenLastCalledWith(2);
+    expect(listOrders).toHaveBeenLastCalledWith(2, undefined, expect.objectContaining({ estado: '' }));
     expect(component.page()).toBe(2);
   });
 
@@ -72,7 +72,7 @@ describe('AdminPageComponent', () => {
       data: [{
         id: 'PED-1', fecha: '2026-12-09T12:00:00Z', estado: 'CONFIRMADO', total: 28,
         entrega: { tipo: 'RETIRO', fechaProgramada: '2026-12-09' }, items: [], historial: [], pagos: []
-      }], page: 1, totalPages: 1
+      }], page: 1, totalPages: 1, total: 1
     });
     const fixture = TestBed.createComponent(AdminPageComponent);
     const production = jest.spyOn(fixture.componentInstance, 'onLoadProduction').mockResolvedValue();
@@ -81,6 +81,12 @@ describe('AdminPageComponent', () => {
     fixture.detectChanges();
 
     const view: HTMLElement = fixture.nativeElement;
+    const query = view.querySelector<HTMLDetailsElement>('details.record-query')!;
+    expect(query.open).toBe(false);
+    query.querySelector('summary')!.click();
+    expect(query.open).toBe(true);
+    expect(query.querySelector('#order-filter-state')).not.toBeNull();
+    expect(view.querySelector('app-admin-order-form')).toBeNull();
     const manage = view.querySelector<HTMLButtonElement>('[aria-label="Gestionar pedido PED-1"]')!;
     expect(manage.getAttribute('aria-expanded')).toBe('false');
     manage.click();
@@ -96,6 +102,28 @@ describe('AdminPageComponent', () => {
     manage.click();
     fixture.detectChanges();
     expect(view.querySelector('#order-panel-PED-1')).toBeNull();
+  });
+
+  it('aplica los filtros de pedidos en la API y los conserva entre páginas', async () => {
+    params.next(convertToParamMap({ modulo: 'pedidos' }));
+    const component = TestBed.createComponent(AdminPageComponent).componentInstance;
+    component.ngOnInit();
+    await Promise.resolve();
+    component.orderFilterDraft.cliente = 'Ana Pérez';
+    component.orderFilterDraft.estado = 'CONFIRMADO';
+    expect(listOrders).toHaveBeenCalledTimes(1);
+    component.applyOrderFilters();
+    await Promise.resolve();
+
+    const applied = expect.objectContaining({ cliente: 'Ana Pérez', estado: 'CONFIRMADO' });
+    expect(listOrders).toHaveBeenLastCalledWith(1, undefined, applied);
+    expect(component.orderTotal()).toBe(15);
+    component.changeOrderPage(2);
+    await Promise.resolve();
+    expect(listOrders).toHaveBeenLastCalledWith(2, undefined, applied);
+    component.clearOrderFilters();
+    await Promise.resolve();
+    expect(listOrders).toHaveBeenLastCalledWith(1, undefined, expect.objectContaining({ cliente: '', estado: '' }));
   });
 
   it('resuelve las secciones de configuración solo para el administrador', () => {
