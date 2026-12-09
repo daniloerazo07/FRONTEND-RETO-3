@@ -1,7 +1,20 @@
+import { TestBed } from '@angular/core/testing';
 import { ComponentStock, Vendor } from '../../models/domain.model';
 import { AdminOperationsViewComponent } from './admin-operations-view.component';
 
 describe('AdminOperationsViewComponent record filters', () => {
+  it('cierra el formulario de proveedor solo con su confirmación de guardado', () => {
+    const fixture = TestBed.createComponent(AdminOperationsViewComponent);
+    fixture.detectChanges();
+    const form: HTMLDetailsElement = fixture.nativeElement.querySelector('details');
+    form.open = true;
+    fixture.componentRef.setInput('formSaved', { form: 'city' });
+    fixture.detectChanges();
+    expect(form.open).toBe(true);
+    fixture.componentRef.setInput('formSaved', { form: 'vendor' });
+    fixture.detectChanges();
+    expect(form.open).toBe(false);
+  });
   it('encuentra proveedores con el insumo activo y cierra su panel después del guardado', () => {
     const component = new AdminOperationsViewComponent();
     component.components = [{ id: 'ROSA', estado: 'A' }, { id: 'CINTA', estado: 'A' }] as ComponentStock[];

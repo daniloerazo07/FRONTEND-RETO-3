@@ -66,10 +66,6 @@ export class AdminService {
     return this.api.put<{ data: Product }>(`/productos/${encodeURIComponent(id)}/receta`, { receta }).then(res => res.data);
   }
 
-  deactivateProduct(id: string): Promise<void> {
-    return this.api.delete<void>(`/productos/${encodeURIComponent(id)}`);
-  }
-
   getRestockOffers(): Promise<RestockOffer[]> {
     return this.api.get<{ data: RestockOffer[] }>('/productos/reabastecidos').then(res => res.data);
   }

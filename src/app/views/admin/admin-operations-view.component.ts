@@ -10,17 +10,18 @@ import {
 } from '../../models/domain.model';
 import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../../models/format.util';
 import { AdminTableComponent } from './admin-table.component';
+import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
 
 @Component({
   selector: 'app-admin-operations-view',
   standalone: true,
-  imports: [FormsModule, TitleCasePipe, AdminTableComponent],
+  imports: [FormsModule, TitleCasePipe, AdminTableComponent, CloseOnSaveDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (section === 'proveedores') {
-      <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-white"><strong>Nuevo proveedor</strong></div>
-        <div class="card-body">
+      <details class="record-query mb-3" [appCloseOnSave]="vendorFormSaved">
+        <summary>Nuevo proveedor</summary>
+        <div class="record-query__content">
           <div class="row g-2">
             <div class="col-md-3"><input class="form-control form-control-sm" [(ngModel)]="newVendor.id" placeholder="RUC (13 dígitos)" maxlength="13"></div>
             <div class="col-md-4"><input class="form-control form-control-sm" [(ngModel)]="newVendor.razonSocial" placeholder="Razón social" maxlength="150"></div>
@@ -32,7 +33,7 @@ import { AdminTableComponent } from './admin-table.component';
             Crear proveedor
           </button>
         </div>
-      </div>
+      </details>
 
       <details class="record-query mb-3">
         <summary>Consultar registros de proveedor</summary>
@@ -157,9 +158,9 @@ import { AdminTableComponent } from './admin-table.component';
     }
 
     @if (section === 'compras') {
-      <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-white"><strong>Registrar recepción / compra</strong></div>
-        <div class="card-body">
+      <details class="record-query mb-3" [appCloseOnSave]="purchaseFormSaved">
+        <summary>Registrar recepción / compra</summary>
+        <div class="record-query__content">
           <div class="row g-2 mb-3">
             <div class="col-md-4">
               <label class="form-label small" for="pur-vendor">Proveedor</label>
@@ -234,7 +235,7 @@ import { AdminTableComponent } from './admin-table.component';
             </button>
           </div>
         </div>
-      </div>
+      </details>
 
       <details class="record-query mb-3">
         <summary>Consultar registros de compra</summary>
@@ -506,8 +507,14 @@ export class AdminOperationsViewComponent {
   @Input() invoices: Invoice[] = [];
   @Input() isAdmin = false;
   @Input() busy = false;
+  @Input() set formSaved(saved: AdminFormSave | null) {
+    if (saved?.form !== 'vendor') return;
+    this.vendorFormSaved = saved;
+    this.newVendor = { id: '', razonSocial: '', contacto: '', telefono: '' };
+  }
   @Input() set createdPurchaseId(id: string) {
     if (!id) return;
+    this.purchaseFormSaved = id;
     this.newPurchase = { proveedorId: this.newPurchase.proveedorId, fecha: todayIso(), numeroDocumento: '' };
     this.purchaseLines = [this.emptyPurchaseLine()];
   }
@@ -523,6 +530,8 @@ export class AdminOperationsViewComponent {
   @Output() annulInvoice = new EventEmitter<string>();
 
   maxDate = todayIso();
+  vendorFormSaved: AdminFormSave | null = null;
+  purchaseFormSaved = '';
   newVendor = { id: '', razonSocial: '', contacto: '', telefono: '' };
   newPurchase = { proveedorId: '', fecha: todayIso(), numeroDocumento: '' };
   purchaseLines: PurchaseLine[] = [this.emptyPurchaseLine()];

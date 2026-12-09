@@ -11,17 +11,18 @@ import {
 } from '../../models/domain.model';
 import { formatMoney } from '../../models/format.util';
 import { AdminTableComponent } from './admin-table.component';
+import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
 
 @Component({
   selector: 'app-admin-users-tables-view',
   standalone: true,
-  imports: [FormsModule, AdminTableComponent],
+  imports: [FormsModule, AdminTableComponent, CloseOnSaveDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (section === 'usuarios') {
-      <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-white"><strong>Crear cuenta de personal</strong></div>
-        <div class="card-body">
+      <details class="record-query mb-3" [appCloseOnSave]="lastSave?.form === 'user' ? lastSave : null">
+        <summary>Crear cuenta de personal</summary>
+        <div class="record-query__content">
           <div class="row g-2 mb-2">
             <div class="col-md-2"><input class="form-control form-control-sm" [(ngModel)]="newUser.cedula" placeholder="Cédula (10)" maxlength="10"></div>
             <div class="col-md-2"><input class="form-control form-control-sm" [(ngModel)]="newUser.nombre" placeholder="Nombre" maxlength="60"></div>
@@ -43,7 +44,7 @@ import { AdminTableComponent } from './admin-table.component';
             Crear cuenta
           </button>
         </div>
-      </div>
+      </details>
 
       <details class="record-query mb-3">
         <summary>Consultar registros de usuario</summary>
@@ -83,6 +84,7 @@ import { AdminTableComponent } from './admin-table.component';
       @if (!filteredUsers().length) {
         <div class="alert alert-light border">No hay usuarios que coincidan con el filtro.</div>
       }
+      @let saved = lastSave;
       @for (u of filteredUsers(); track u.id) {
         <div class="card mb-2 shadow-sm">
           <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -90,19 +92,25 @@ import { AdminTableComponent } from './admin-table.component';
               <strong>{{ u.nombre }} {{ u.apellido }}</strong>
               <span class="small text-muted ms-2">{{ u.correo }} · {{ u.id }}</span>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              @for (r of rolesCatalog; track r.id) {
-                <label class="form-check-label small">
-                  <input type="checkbox" class="form-check-input me-1" [checked]="userRoleChecked(u, r.id)"
-                    (change)="toggleUserRole(u, r.id)">
-                  {{ r.id }}
-                </label>
-              }
-              <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy"
-                (click)="updateUserRoles.emit({ id: u.id, roles: getUserRoles(u) })">
-                Guardar roles
-              </button>
+            <div class="d-flex flex-wrap align-items-start gap-2">
+              <details class="record-query py-1 px-2" [appCloseOnSave]="saved && saved.form === 'roles' && saved.id === u.id ? saved : null">
+                <summary class="small">Gestionar roles</summary>
+                <div class="record-query__content d-flex flex-wrap align-items-center gap-2">
+                  @for (r of rolesCatalog; track r.id) {
+                    <label class="form-check-label small">
+                      <input type="checkbox" class="form-check-input me-1" [checked]="userRoleChecked(u, r.id)"
+                        (change)="toggleUserRole(u, r.id)">
+                      {{ r.id }}
+                    </label>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy"
+                    (click)="updateUserRoles.emit({ id: u.id, roles: getUserRoles(u) })">
+                    Guardar roles
+                  </button>
+                </div>
+              </details>
               <select class="form-select form-select-sm w-auto" [ngModel]="u.estado"
+                [disabled]="busy" [attr.aria-label]="'Estado de ' + u.nombre + ' ' + u.apellido"
                 (ngModelChange)="updateUserState.emit({ id: u.id, estado: $event })">
                 @for (st of config?.estadosUsuario ?? []; track st[0]) {
                   <option [value]="st[0]">{{ st[1] }}</option>
@@ -115,9 +123,9 @@ import { AdminTableComponent } from './admin-table.component';
     }
 
     @if (section === 'ciudades') {
-      <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-white"><strong>Agregar provincia</strong></div>
-        <div class="card-body">
+      <details class="record-query mb-3" [appCloseOnSave]="lastSave?.form === 'province' ? lastSave : null">
+        <summary>Agregar provincia</summary>
+        <div class="record-query__content">
           <div class="row g-2 align-items-end">
             <div class="col-md-8">
               <label class="form-label small" for="new-province-name">Nombre de la provincia</label>
@@ -133,11 +141,11 @@ import { AdminTableComponent } from './admin-table.component';
             </div>
           </div>
         </div>
-      </div>
+      </details>
 
-      <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-white"><strong>Agregar ciudad de cobertura</strong></div>
-        <div class="card-body">
+      <details class="record-query mb-3" [appCloseOnSave]="lastSave?.form === 'city' ? lastSave : null">
+        <summary>Agregar ciudad de cobertura</summary>
+        <div class="record-query__content">
           <div class="row g-2 align-items-end">
             <div class="col-md-5">
               <label class="form-label small" for="city-prov">Provincia</label>
@@ -158,7 +166,7 @@ import { AdminTableComponent } from './admin-table.component';
             </div>
           </div>
         </div>
-      </div>
+      </details>
 
       <details class="record-query mb-3">
         <summary>Consultar registros de zona de entrega</summary>
@@ -238,6 +246,21 @@ export class AdminUsersTablesViewComponent {
   @Input() config: OptionsConfig | null = null;
   @Input() destinations: DestinationsMap = {};
   @Input() shippingRates: ShippingRates | null = null;
+  @Input() set formSaved(saved: AdminFormSave | null) {
+    this.lastSave = saved;
+    switch (saved?.form) {
+      case 'user':
+        this.newUser = { cedula: '', nombre: '', apellido: '', correo: '', password: '' };
+        this.newUserRoles = new Set<RoleCode>(['EMP']);
+        break;
+      case 'province':
+        this.newProvince = '';
+        break;
+      case 'city':
+        this.newCity.ciudad = '';
+        break;
+    }
+  }
   @Input() set savedShippingRate(saved: ShippingRateUpdate | null) {
     if (saved && saved.provincia === this.editingProvince) this.editingProvince = '';
   }
@@ -255,6 +278,7 @@ export class AdminUsersTablesViewComponent {
   userRolesDraft: Record<string, Set<RoleCode>> = {};
   newCity = { provincia: '', ciudad: '' };
   newProvince = '';
+  lastSave: AdminFormSave | null = null;
   editingProvince = '';
   shippingDraft: number | null = null;
   money = formatMoney;

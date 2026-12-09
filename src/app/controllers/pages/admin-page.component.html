@@ -101,11 +101,11 @@
             [busy]="busy()"
             [createdProductId]="createdProductId()"
             [createdOccasionName]="createdOccasionName()"
+            [formSaved]="formSaved()"
             (createProduct)="onCreateProduct($event)"
             (createOccasion)="onCreateOccasion($event)"
             (updateProduct)="onUpdateProduct($event)"
             (updateRecipe)="onUpdateRecipe($event)"
-            (deactivateProduct)="onDeactivateProduct($event)"
           />
         }
 
@@ -192,6 +192,7 @@
             [config]="config()"
             [isAdmin]="auth.isAdmin()"
             [busy]="busy()"
+            [formSaved]="formSaved()"
             (processExpirations)="onProcessExpirations()"
             (submitAdjustment)="onAdjustInventory($event)"
             (noteLot)="onNoteLot($event)"
@@ -209,6 +210,7 @@
             [isAdmin]="auth.isAdmin()"
             [busy]="busy()"
             [savedVendor]="savedVendor()"
+            [formSaved]="formSaved()"
             (createVendor)="onCreateVendor($event)"
             (saveVendorComponents)="onSaveVendorComponents($event)"
             (deactivateVendor)="onDeactivateVendor($event)"
@@ -246,9 +248,9 @@
         }
 
         @case ('configuracion') {
-          <div class="card shadow-sm">
-            <div class="card-header bg-white"><strong>Configuración comercial</strong></div>
-            <div class="card-body">
+          <details class="record-query" [appCloseOnSave]="formSaved()?.form === 'settings' ? formSaved() : null">
+            <summary>Editar configuración comercial</summary>
+            <div class="record-query__content">
               <p class="small text-muted">El IVA se aplica al subtotal de los arreglos y al costo de envío de los pedidos nuevos.</p>
               <div class="row g-3">
                 <div class="col-md-6">
@@ -264,7 +266,7 @@
                 Guardar configuración
               </button>
             </div>
-          </div>
+          </details>
         }
 
         @case ('usuarios') {
@@ -274,6 +276,7 @@
             [rolesCatalog]="rolesCatalog()"
             [config]="config()"
             [busy]="busy()"
+            [formSaved]="formSaved()"
             (createUser)="onCreateUser($event)"
             (updateUserRoles)="onUpdateUserRoles($event)"
             (updateUserState)="onUpdateUserState($event)"
@@ -287,6 +290,7 @@
             [shippingRates]="shippingRates()"
             [savedShippingRate]="savedShippingRate()"
             [busy]="busy()"
+            [formSaved]="formSaved()"
             (createCity)="onCreateCity($event)"
             (createProvince)="onCreateProvince($event)"
             (saveShippingRate)="onSaveShippingRate($event)"
@@ -297,20 +301,9 @@
   </section>
 </div>
 
-@if (auth.isAdmin() && !notifications.message()) {
-  @if (restockOffers()[0]; as offer) {
-    <aside class="restock-notice position-fixed bottom-0 start-0 m-3 p-3 bg-white shadow rounded-3 border"
-      role="region" aria-label="Arreglo con insumos disponibles" aria-live="polite">
-      <p class="fw-bold text-violetta mb-1">{{ offer.nombre }}</p>
-      <p class="small mb-3">Ya hay insumos suficientes para fabricar este arreglo. ¿Deseas volver a activarlo en el catálogo?</p>
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy()" (click)="onRespondToRestock(offer.id, true)">
-          Sí, activar
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="onRespondToRestock(offer.id, false)">
-          No, mantener inactivo
-        </button>
-      </div>
-    </aside>
+@if (auth.isAdmin()) {
+  @if (restockOffer(); as offer) {
+    <app-admin-restock-dialog [offer]="offer" [error]="restockError()" [busy]="busy()"
+      (decide)="onRespondToRestock(offer.id, $event)" />
   }
 }

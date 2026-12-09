@@ -11,11 +11,12 @@ import {
 } from '../../models/domain.model';
 import { formatCalendarDate, formatDateTime } from '../../models/format.util';
 import { AdminTableComponent } from './admin-table.component';
+import { AdminFormSave, CloseOnSaveDirective } from './close-on-save.directive';
 
 @Component({
   selector: 'app-admin-inventory-view',
   standalone: true,
-  imports: [FormsModule, AdminTableComponent],
+  imports: [FormsModule, AdminTableComponent, CloseOnSaveDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="inventory-nav" aria-label="Secciones de inventario">
@@ -187,7 +188,7 @@ import { AdminTableComponent } from './admin-table.component';
         </button>
       </div>
       @if (isAdmin) {
-        <details class="record-query mb-3">
+        <details class="record-query mb-3" [appCloseOnSave]="expiryFormSaved">
           <summary>Editar caducidades</summary>
           <form class="record-query__content" (ngSubmit)="emitShelfLife()">
             <div class="row g-2">
@@ -543,6 +544,23 @@ export class AdminInventoryViewComponent implements OnChanges {
   @Input() config: OptionsConfig | null = null;
   @Input() isAdmin = false;
   @Input() busy = false;
+  @Input() set formSaved(saved: AdminFormSave | null) {
+    switch (saved?.form) {
+      case 'component':
+        this.newComp = { ...this.newComp, id: '', nombre: '', stockMinimo: 10, diasVidaUtil: null };
+        if (this.activeSection === 'nuevo') this.activeSection = 'saldos';
+        break;
+      case 'adjustment':
+        this.adjust = { ...this.adjust, loteId: '', cantidad: 1, motivo: '' };
+        if (this.activeSection === 'ajustes') this.activeSection = 'saldos';
+        break;
+      case 'expiry':
+        this.expiryFormSaved = saved;
+        this.expiryComponentId = '';
+        this.expiryDays = null;
+        break;
+    }
+  }
 
   @Output() processExpirations = new EventEmitter<void>();
   @Output() submitAdjustment = new EventEmitter<{ loteId: string; tipo: string; cantidad: number; motivo: string }>();
@@ -557,6 +575,7 @@ export class AdminInventoryViewComponent implements OnChanges {
   readonly maxShelfDays = 99999;
   expiryComponentId = '';
   expiryDays: number | null = null;
+  expiryFormSaved: AdminFormSave | null = null;
   lotNotes: Record<string, string | undefined> = {};
   moveNotes: Record<number, string | undefined> = {};
   componentFilterDraft = { componenteId: '', unidad: '', tipo: '', estado: '' };

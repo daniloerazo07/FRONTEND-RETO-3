@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ComponentStock, OptionsConfig, Product, RecipeLine } from '../../models/domain.model';
 import { formatMoney, safeImageUrl } from '../../models/format.util';
 import { AdminTableComponent } from './admin-table.component';
+import { AdminFormSave } from './close-on-save.directive';
 
 @Component({
   selector: 'app-admin-products-view',
@@ -258,16 +259,9 @@ import { AdminTableComponent } from './admin-table.component';
                             No se puede activar el arreglo porque no hay insumos suficientes para fabricar al menos uno.
                           </p>
                         }
-                        <div class="d-flex flex-wrap gap-2 mb-3">
-                        <button type="button" class="btn btn-sm btn-leaf" [disabled]="busy" (click)="submitUpdate(product.id)">
+                        <button type="button" class="btn btn-sm btn-leaf mb-3" [disabled]="busy" (click)="submitUpdate(product.id)">
                           Guardar cambios
                         </button>
-                        @if (product.estado === 'A') {
-                          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy" (click)="deactivateProduct.emit(product.id)">
-                            Dar de baja
-                          </button>
-                        }
-                      </div>
 
                       <hr>
                       <div class="d-flex justify-content-between align-items-center mb-2">
@@ -337,6 +331,9 @@ export class AdminProductsViewComponent {
   @Input() config: OptionsConfig | null = null;
   @Input() isAdmin = false;
   @Input() busy = false;
+  @Input() set formSaved(saved: AdminFormSave | null) {
+    if (saved?.form === 'product' && saved.id === this.openId) this.openId = '';
+  }
   @Input() set createdProductId(id: string) {
     if (!id) return;
     this.showCreate = false;
@@ -355,7 +352,6 @@ export class AdminProductsViewComponent {
   @Output() createOccasion = new EventEmitter<{ nombre: string; detalle: string }>();
   @Output() updateProduct = new EventEmitter<{ id: string; body: Record<string, unknown> }>();
   @Output() updateRecipe = new EventEmitter<{ id: string; receta: RecipeLine[] }>();
-  @Output() deactivateProduct = new EventEmitter<string>();
 
   showCreate = false;
   showOccasionForm = false;

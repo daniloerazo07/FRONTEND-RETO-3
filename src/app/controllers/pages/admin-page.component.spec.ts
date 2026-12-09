@@ -156,11 +156,26 @@ describe('AdminPageComponent', () => {
 
   it('resuelve la alerta en el servidor y retira el arreglo rechazado del aviso', async () => {
     const component = TestBed.createComponent(AdminPageComponent).componentInstance;
-    component.restockOffers.set([{ id: 'PRD099', nombre: 'Ramo', cantidadFabricable: 2 }]);
+    const offer = { id: 'PRD099', nombre: 'Ramo', cantidadFabricable: 2 };
+    component.restockOffer.set(offer);
+    respondToRestock.mockRejectedValueOnce(new Error('Intenta nuevamente.'));
+    await component.onRespondToRestock('PRD099', true);
+    expect(component.restockOffer()).toBe(offer);
+    expect(component.restockError()).toBe('Intenta nuevamente.');
+
     await component.onRespondToRestock('PRD099', false);
 
-    expect(respondToRestock).toHaveBeenCalledWith('PRD099', false);
-    expect(component.restockOffers()).toEqual([]);
+    expect(respondToRestock).toHaveBeenLastCalledWith('PRD099', false);
+    expect(component.restockOffer()).toBeNull();
+  });
+
+  it('cierra únicamente el arreglo que se guardó', () => {
+    const view = new AdminProductsViewComponent();
+    view.openId = 'PRD099';
+    view.formSaved = { form: 'product', id: 'PRD088' };
+    expect(view.openId).toBe('PRD099');
+    view.formSaved = { form: 'product', id: 'PRD099' };
+    expect(view.openId).toBe('');
   });
 
   it('descarta la respuesta anterior cuando el usuario cambia rápidamente de módulo', async () => {

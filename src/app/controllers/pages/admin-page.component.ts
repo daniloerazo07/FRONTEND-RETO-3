@@ -39,6 +39,8 @@ import { AdminOperationsViewComponent } from '../../views/admin/admin-operations
 import { AdminOrderFormComponent } from '../../views/admin/admin-order-form.component';
 import { AdminPaymentsViewComponent } from '../../views/admin/admin-payments-view.component';
 import { AdminProductsViewComponent } from '../../views/admin/admin-products-view.component';
+import { AdminRestockDialogComponent } from '../../views/admin/admin-restock-dialog.component';
+import { AdminFormSave, CloseOnSaveDirective } from '../../views/admin/close-on-save.directive';
 import { AdminTableComponent } from '../../views/admin/admin-table.component';
 import { AdminUsersTablesViewComponent } from '../../views/admin/admin-users-tables-view.component';
 import { OrderCardViewComponent } from '../../views/order-card/order-card-view.component';
@@ -73,6 +75,8 @@ type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][n
     RouterLink,
     OrderCardViewComponent,
     AdminProductsViewComponent,
+    AdminRestockDialogComponent,
+    CloseOnSaveDirective,
     AdminTableComponent,
     AdminInventoryViewComponent,
     AdminOperationsViewComponent,
@@ -93,7 +97,7 @@ export class AdminPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly zone = inject(NgZone);
-  readonly notifications = inject(NotificationService);
+  private readonly notifications = inject(NotificationService);
   private loadVersion = 0;
   private restockVersion = 0;
 
@@ -142,7 +146,9 @@ export class AdminPageComponent implements OnInit {
   readonly createdProductId = signal('');
   readonly createdOccasionName = signal('');
   readonly savedVendor = signal<{ id: string } | null>(null);
-  readonly restockOffers = signal<RestockOffer[]>([]);
+  readonly formSaved = signal<AdminFormSave | null>(null);
+  readonly restockOffer = signal<RestockOffer | null>(null);
+  readonly restockError = signal('');
   businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0 };
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
@@ -218,31 +224,38 @@ export class AdminPageComponent implements OnInit {
     },
     async () => { this.config.set(await this.catalog.refreshOptions()); }
   );
-  onUpdateProduct = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.updateProduct(e.id, e.body));
-  onUpdateRecipe = (e: { id: string; receta: { componenteId: string; cantidad: number }[] }) => this.runMutation(() => this.admin.updateRecipe(e.id, e.receta));
-  onDeactivateProduct = (id: string) => this.runMutation(() => this.admin.deactivateProduct(id));
-  onRespondToRestock = (id: string, aceptar: boolean) => this.runMutation(async () => {
-    await this.admin.respondToRestock(id, aceptar);
-    this.restockVersion += 1;
-    this.restockOffers.update(offers => offers.filter(offer => offer.id !== id));
-  });
+  onUpdateProduct = (e: { id: string; body: Record<string, unknown> }) =>
+    this.saveForm({ form: 'product', id: e.id }, () => this.admin.updateProduct(e.id, e.body));
+  onUpdateRecipe = (e: { id: string; receta: { componenteId: string; cantidad: number }[] }) =>
+    this.saveForm({ form: 'product', id: e.id }, () => this.admin.updateRecipe(e.id, e.receta));
+  onRespondToRestock = (id: string, aceptar: boolean) => {
+    this.restockError.set('');
+    return this.runMutation(async () => {
+      await this.admin.respondToRestock(id, aceptar);
+      this.restockVersion += 1;
+      this.restockOffer.set(null);
+    }, undefined, message => this.restockError.set(message));
+  };
   onOrderRegistered(order: Order): void {
     this.notifications.saved(`Pedido ${order.id} registrado.`);
-    this.openOrderId = order.id;
+    this.openOrderId = '';
     void this.loadCurrentModule(1);
     void this.loadRestockOffers();
   }
-  onAdvanceOrder = (e: { orderId: string; estado: string }) => this.runMutation(() => this.admin.advanceOrderState(e.orderId, { estado: e.estado }));
-  onCancelOrder = (orderId: string) => this.runMutation(() => this.customer.cancelOrder(orderId));
+  onAdvanceOrder = (e: { orderId: string; estado: string }) =>
+    this.saveOrder(e.orderId, () => this.admin.advanceOrderState(e.orderId, { estado: e.estado }));
+  onCancelOrder = (orderId: string) => this.saveOrder(orderId, () => this.customer.cancelOrder(orderId));
   onEmitInvoice = (e: { orderId: string; identificacion: string; nombreRazonSocial: string; direccion: string }) =>
-    this.runMutation(() => this.admin.emitInvoice(e.orderId, { identificacion: e.identificacion, nombreRazonSocial: e.nombreRazonSocial, direccion: e.direccion }));
+    this.saveOrder(e.orderId, () => this.admin.emitInvoice(e.orderId, { identificacion: e.identificacion, nombreRazonSocial: e.nombreRazonSocial, direccion: e.direccion }));
   onProcessExpirations = () => this.runMutation(() => this.admin.processExpirations());
-  onAdjustInventory = (body: { loteId: string; tipo: string; cantidad: number; motivo: string }) => this.runMutation(() => this.admin.adjustInventory(body));
+  onAdjustInventory = (body: { loteId: string; tipo: string; cantidad: number; motivo: string }) =>
+    this.saveForm({ form: 'adjustment' }, () => this.admin.adjustInventory(body));
   onNoteLot = (e: { id: string; observacion: string }) => this.runMutation(() => this.admin.noteLot(e.id, e.observacion));
   onNoteMovement = (e: { id: number; observacion: string }) => this.runMutation(() => this.admin.noteMovement(e.id, e.observacion));
-  onCreateComponent = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createComponent(body));
-  onUpdateShelfLife = (e: { id: string; diasVidaUtil: number }) => this.runMutation(() => this.admin.updateShelfLife(e.id, e.diasVidaUtil));
-  onCreateVendor = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createVendor(body));
+  onCreateComponent = (body: Record<string, unknown>) => this.saveForm({ form: 'component' }, () => this.admin.createComponent(body));
+  onUpdateShelfLife = (e: { id: string; diasVidaUtil: number }) =>
+    this.saveForm({ form: 'expiry' }, () => this.admin.updateShelfLife(e.id, e.diasVidaUtil));
+  onCreateVendor = (body: Record<string, unknown>) => this.saveForm({ form: 'vendor' }, () => this.admin.createVendor(body));
   onSaveVendorComponents = (e: { id: string; componentes: string[] }) => this.runMutation(async () => {
     await this.admin.updateVendorComponents(e.id, e.componentes);
     this.savedVendor.set({ id: e.id });
@@ -254,11 +267,13 @@ export class AdminPageComponent implements OnInit {
   });
   onRevisePurchase = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.revisePurchase(e.id, e.body));
   onAnnulInvoice = (id: string) => this.runMutation(() => this.admin.annulInvoice(id));
-  onCreateUser = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createUser(body));
-  onUpdateUserRoles = (e: { id: string; roles: ('CLI' | 'EMP' | 'ADM')[] }) => this.runMutation(() => this.admin.updateUserRoles(e.id, e.roles));
+  onCreateUser = (body: Record<string, unknown>) => this.saveForm({ form: 'user' }, () => this.admin.createUser(body));
+  onUpdateUserRoles = (e: { id: string; roles: ('CLI' | 'EMP' | 'ADM')[] }) =>
+    this.saveForm({ form: 'roles', id: e.id }, () => this.admin.updateUserRoles(e.id, e.roles));
   onUpdateUserState = (e: { id: string; estado: string }) => this.runMutation(() => this.admin.updateUserState(e.id, e.estado));
-  onCreateCity = (e: { provincia: string; ciudad: string }) => this.runMutation(() => this.admin.createCity(e.provincia, e.ciudad));
-  onCreateProvince = (provincia: string) => this.runMutation(() => this.admin.createProvince(provincia));
+  onCreateCity = (e: { provincia: string; ciudad: string }) =>
+    this.saveForm({ form: 'city' }, () => this.admin.createCity(e.provincia, e.ciudad));
+  onCreateProvince = (provincia: string) => this.saveForm({ form: 'province' }, () => this.admin.createProvince(provincia));
   onSaveShippingRate = (update: ShippingRateUpdate) => this.runMutation(async () => {
     const saved = await this.admin.updateShippingRate(update);
     this.cart.applyShippingRate(saved);
@@ -267,7 +282,21 @@ export class AdminPageComponent implements OnInit {
     }));
     this.savedShippingRate.set(saved);
   });
-  onSaveBusinessSettings = () => this.runMutation(() => this.admin.updateBusinessSettings(this.businessSettingsDraft));
+  onSaveBusinessSettings = () => this.saveForm({ form: 'settings' }, () => this.admin.updateBusinessSettings(this.businessSettingsDraft));
+
+  private saveForm(saved: AdminFormSave, action: () => Promise<unknown>): Promise<void> {
+    return this.runMutation(async () => {
+      await action();
+      this.formSaved.set(saved);
+    });
+  }
+
+  private saveOrder(id: string, action: () => Promise<unknown>): Promise<void> {
+    return this.runMutation(async () => {
+      await action();
+      if (this.openOrderId === id) this.openOrderId = '';
+    });
+  }
 
   businessSettingsValid(): boolean {
     const validDecimal = (value: number, max: number) => Number.isFinite(value)
@@ -276,7 +305,7 @@ export class AdminPageComponent implements OnInit {
     return validDecimal(this.businessSettingsDraft.ivaPorcentaje, 100);
   }
 
-  async runMutation(action: () => Promise<unknown>, refreshOptions?: () => Promise<void>): Promise<void> {
+  async runMutation(action: () => Promise<unknown>, refreshOptions?: () => Promise<void>, onError?: (message: string) => void): Promise<void> {
     if (this.busy()) return;
     const workflow = this.activeTab();
     this.busy.set(true);
@@ -290,9 +319,11 @@ export class AdminPageComponent implements OnInit {
         await this.loadCurrentModule();
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : 'No se pudo completar la operación.';
+      if (onError) onError(message);
       if (this.activeTab() === workflow) {
         this.feedbackError.set(true);
-        this.feedback.set(error instanceof Error ? error.message : 'No se pudo completar la operación.');
+        this.feedback.set(message);
       }
     } finally {
       this.busy.set(false);
@@ -301,11 +332,14 @@ export class AdminPageComponent implements OnInit {
   }
 
   private async loadRestockOffers(): Promise<void> {
-    if (!this.auth.isAdmin()) return;
+    if (!this.auth.isAdmin() || this.restockOffer() || this.busy()) return;
     const version = ++this.restockVersion;
     try {
       const offers = await this.admin.getRestockOffers();
-      if (version === this.restockVersion) this.restockOffers.set(offers);
+      if (version === this.restockVersion && !this.busy() && !this.restockOffer()) {
+        this.restockError.set('');
+        this.restockOffer.set(offers[0] ?? null);
+      }
     } catch {
       // El aviso se vuelve a consultar sin interrumpir el módulo abierto.
     }
