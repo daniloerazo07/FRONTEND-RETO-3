@@ -22,6 +22,11 @@ it('abre el aviso como diálogo modal e impide cerrarlo con Escape', () => {
     expect(escape.defaultPrevented).toBe(true);
     expect(decide).not.toHaveBeenCalled();
 
+    dialog.open = false;
+    dialog.dispatchEvent(new Event('close'));
+    expect(modal).toHaveBeenCalledTimes(2);
+    expect(dialog.open).toBe(true);
+
     dialog.querySelectorAll('button')[1].click();
     expect(decide).toHaveBeenCalledWith(false);
   } finally {
