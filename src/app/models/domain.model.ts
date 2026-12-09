@@ -70,7 +70,11 @@ export interface OptionsConfig {
 
 export interface BusinessSettings {
   ivaPorcentaje: number;
-  deliveryFee: number;
+}
+
+export interface ShippingRates {
+  tarifas: Record<string, number>;
+  gratis: { provincia: string; ciudad: string };
 }
 
 export interface CartItem {
@@ -83,7 +87,9 @@ export interface CartState {
   items: CartItem[];
   cantidad: number;
   subtotal: number;
-  envio: number;
+  ivaPorcentaje: number;
+  iva: number;
+  envio: number | null;
   total: number;
   actualizado: string | null;
 }
@@ -160,6 +166,8 @@ export interface Order {
   estado: string;
   subtotal: number;
   costoEnvio: number;
+  iva: number;
+  ivaPorcentaje: number | null;
   total: number;
   observacion: string | null;
   comprador?: { id: string; nombre: string; apellido: string; correo: string };

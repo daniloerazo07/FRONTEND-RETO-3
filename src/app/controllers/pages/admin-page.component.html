@@ -174,6 +174,7 @@
             [components]="components()"
             [purchases]="purchases()"
             [busy]="busy()"
+            [createdPurchaseId]="createdPurchaseId()"
             (createPurchase)="onCreatePurchase($event)"
             (revisePurchase)="onRevisePurchase($event)"
           />
@@ -196,19 +197,13 @@
           <div class="card shadow-sm">
             <div class="card-header bg-white"><strong>Configuración comercial</strong></div>
             <div class="card-body">
-              <p class="small text-muted">Estos valores se guardan en la base de datos. El IVA se usa en los comprobantes nuevos; el envío se aplica a los carritos y pedidos nuevos.</p>
+              <p class="small text-muted">El IVA se aplica al subtotal de los arreglos y al costo de envío de los pedidos nuevos.</p>
               <div class="row g-3">
                 <div class="col-md-6">
                   <label class="form-label" for="business-vat">IVA (%)</label>
                   <input id="business-vat" type="number" min="0" max="100" step="0.01"
                     class="form-control" [(ngModel)]="businessSettingsDraft.ivaPorcentaje">
                   <div class="form-text">Porcentaje entre 0 y 100, con hasta dos decimales.</div>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label" for="business-delivery">Tarifa de envío (USD)</label>
-                  <input id="business-delivery" type="number" min="0" max="99999" step="0.01"
-                    class="form-control" [(ngModel)]="businessSettingsDraft.deliveryFee">
-                  <div class="form-text">Importe aplicado al confirmar nuevos pedidos con envío.</div>
                 </div>
               </div>
               <button type="button" class="btn btn-violetta mt-3"
@@ -237,9 +232,11 @@
           <app-admin-users-tables-view
             section="ciudades"
             [destinations]="destinations()"
+            [shippingRates]="shippingRates()"
             [busy]="busy()"
             (createCity)="onCreateCity($event)"
             (createProvince)="onCreateProvince($event)"
+            (saveShippingRate)="onSaveShippingRate($event)"
           />
         }
       }

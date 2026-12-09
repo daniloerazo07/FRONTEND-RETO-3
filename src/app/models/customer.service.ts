@@ -6,11 +6,13 @@ import {
   DestinationsMap,
   Invoice,
   Order,
-  PagedResponse
+  PagedResponse,
+  ShippingRates
 } from './domain.model';
 
 export interface CheckoutInput {
   metodoPago: 'TARJETA';
+  totalCotizado: number;
   observacion?: string;
   entrega: {
     tipo: 'DOMICILIO';
@@ -29,6 +31,10 @@ export class CustomerService {
 
   getDestinations(): Promise<DestinationsMap> {
     return this.api.get<{ data: DestinationsMap }>('/destinos').then(res => res.data);
+  }
+
+  getShippingRates(): Promise<ShippingRates> {
+    return this.api.get<{ data: ShippingRates }>('/destinos/tarifas').then(res => res.data);
   }
 
   listAddresses(): Promise<Address[]> {

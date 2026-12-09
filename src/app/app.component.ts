@@ -2,6 +2,7 @@ import { Component, effect, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from './models/auth.service';
 import { CartService } from './models/cart.service';
+import { NotificationService } from './models/notification.service';
 import { NavbarViewComponent } from './views/navbar/navbar-view.component';
 import { FooterViewComponent } from './views/footer/footer-view.component';
 import { CartDrawerViewComponent } from './views/cart-drawer/cart-drawer-view.component';
@@ -15,6 +16,7 @@ import { CartDrawerViewComponent } from './views/cart-drawer/cart-drawer-view.co
 export class AppComponent {
   readonly auth = inject(AuthService);
   readonly cart = inject(CartService);
+  readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
 
   constructor() {

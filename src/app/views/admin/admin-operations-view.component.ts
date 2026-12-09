@@ -125,7 +125,8 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
           <div class="row g-2 mb-3">
             <div class="col-md-4">
               <label class="form-label small" for="pur-vendor">Proveedor</label>
-              <select id="pur-vendor" class="form-select form-select-sm" [(ngModel)]="newPurchase.proveedorId">
+              <select id="pur-vendor" class="form-select form-select-sm" [ngModel]="newPurchase.proveedorId"
+                (ngModelChange)="changePurchaseVendor($event)" [disabled]="busy">
                 <option value="">Selecciona proveedor</option>
                 @for (v of activeVendors; track v.id) {
                   <option [value]="v.id">{{ v.razonSocial }}</option>
@@ -142,41 +143,58 @@ import { formatCalendarDate, formatDateTime, formatMoney, todayIso } from '../..
             </div>
           </div>
 
-          <div class="row g-2 align-items-end mb-2">
-            <div class="col-md-4">
-              <label class="form-label small" for="pur-comp">Componente</label>
-              <select id="pur-comp" class="form-select form-select-sm" [ngModel]="purchaseLine.componenteId"
-                (ngModelChange)="setPurchaseComponent($event)">
-                <option value="">Selecciona</option>
-                @for (c of allowedVendorComponents(); track c.id) {
-                  <option [value]="c.id">{{ c.nombre }} ({{ unitLabel(c.unidad) }})</option>
+          @if (newPurchase.proveedorId && !allowedVendorComponents().length) {
+            <p class="small text-muted">Asocia componentes activos en Proveedores antes de registrar una compra.</p>
+          }
+          @for (line of purchaseLines; track line; let index = $index) {
+            <fieldset class="border rounded p-3 mb-3" [disabled]="busy">
+              <legend class="float-none w-auto fs-6 px-1 mb-1">Componente {{ index + 1 }}</legend>
+              <div class="row g-2">
+                <div class="col-md-4">
+                  <label class="form-label small" [for]="'pur-comp-' + index">Insumo</label>
+                  <select [id]="'pur-comp-' + index" class="form-select form-select-sm" [ngModel]="line.componenteId"
+                    (ngModelChange)="setPurchaseComponent(line, $event)">
+                    <option value="">Selecciona</option>
+                    @for (c of allowedVendorComponents(line); track c.id) {
+                      <option [value]="c.id">{{ c.nombre }} ({{ unitLabel(c.unidad) }})</option>
+                    }
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small" [for]="'pur-lot-' + index">Lote (opcional)</label>
+                  <input [id]="'pur-lot-' + index" class="form-control form-control-sm" [(ngModel)]="line.loteId" maxlength="20">
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small" [for]="'pur-qty-' + index">Cantidad</label>
+                  <input [id]="'pur-qty-' + index" type="number" [min]="purchaseQuantityStep(line)" [step]="purchaseQuantityStep(line)"
+                    class="form-control form-control-sm" [(ngModel)]="line.cantidad">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small" [for]="'pur-price-' + index">Costo unitario (USD)</label>
+                  <input [id]="'pur-price-' + index" type="number" min="0" step="0.01"
+                    class="form-control form-control-sm" [(ngModel)]="line.precioUnitario">
+                </div>
+              </div>
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                @if (line.componenteId) {
+                  <p class="form-text mb-0" [class.text-danger]="!purchaseQuantityValid(line)">
+                    {{ purchaseQuantityHelp(line) }}
+                  </p>
                 }
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small" for="pur-lot">Código de lote (opcional)</label>
-              <input id="pur-lot" class="form-control form-control-sm" [(ngModel)]="purchaseLine.loteId" maxlength="20">
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small" for="pur-qty">Cantidad</label>
-              <input id="pur-qty" type="number" [min]="purchaseQuantityMin()" [step]="purchaseQuantityStep()"
-                class="form-control form-control-sm" [(ngModel)]="purchaseLine.cantidad">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small" for="pur-price">Costo unitario (USD)</label>
-              <input id="pur-price" type="number" min="0" step="0.01" class="form-control form-control-sm" [(ngModel)]="purchaseLine.precioUnitario">
-            </div>
-          </div>
-          <div class="form-text mb-1">{{ purchaseQuantityHelp() }}</div>
-          @if (purchaseLine.componenteId && !purchaseQuantityValid()) {
-            <div class="small text-danger mb-2">{{ purchaseQuantityError() }}</div>
+                @if (purchaseLines.length > 1) {
+                  <button type="button" class="btn btn-sm btn-outline-danger ms-auto mt-2" (click)="removePurchaseLine(index)">Quitar</button>
+                }
+              </div>
+            </fieldset>
           }
 
-          <button type="button" class="btn btn-sm btn-leaf"
-            [disabled]="busy || !newPurchase.proveedorId || !purchaseLine.componenteId || !purchaseQuantityValid()"
-            (click)="submitPurchase()">
-            Registrar compra
-          </button>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy || !canAddPurchaseLine()"
+              (click)="addPurchaseLine()">+ Agregar componente</button>
+            <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy || !purchaseValid()" (click)="submitPurchase()">
+              Registrar compra
+            </button>
+          </div>
         </div>
       </div>
 
@@ -454,6 +472,11 @@ export class AdminOperationsViewComponent {
   @Input() invoices: Invoice[] = [];
   @Input() isAdmin = false;
   @Input() busy = false;
+  @Input() set createdPurchaseId(id: string) {
+    if (!id) return;
+    this.newPurchase = { proveedorId: this.newPurchase.proveedorId, fecha: todayIso(), numeroDocumento: '' };
+    this.purchaseLines = [this.emptyPurchaseLine()];
+  }
 
   @Output() createVendor = new EventEmitter<Record<string, unknown>>();
   @Output() saveVendorComponents = new EventEmitter<{ id: string; componentes: string[] }>();
@@ -465,7 +488,7 @@ export class AdminOperationsViewComponent {
   maxDate = todayIso();
   newVendor = { id: '', razonSocial: '', contacto: '', telefono: '' };
   newPurchase = { proveedorId: '', fecha: todayIso(), numeroDocumento: '' };
-  purchaseLine = { componenteId: '', loteId: '', cantidad: 1, precioUnitario: 1 };
+  purchaseLines: PurchaseLine[] = [this.emptyPurchaseLine()];
   vendorCompDraft: Record<string, Set<string>> = {};
   vendorFilterDraft = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
   vendorFilter = { proveedorId: '', antiguedad: 'TODOS', estado: '' };
@@ -627,15 +650,16 @@ export class AdminOperationsViewComponent {
     return Math.max(0, (Date.now() - start.getTime()) / (365.2425 * 24 * 60 * 60 * 1000));
   }
 
-  allowedVendorComponents(): ComponentStock[] {
+  allowedVendorComponents(line?: PurchaseLine): ComponentStock[] {
     const vendor = this.vendors.find(v => v.id === this.newPurchase.proveedorId);
     if (!vendor) return [];
     const allowed = new Set(vendor.proveedorComponenteList.filter(l => l.estado === 'A').map(l => l.componenteId));
-    return this.activeComponents.filter(c => allowed.has(c.id));
+    const chosen = new Set(this.purchaseLines.filter(row => row !== line).map(row => row.componenteId));
+    return this.activeComponents.filter(c => allowed.has(c.id) && (!line || !chosen.has(c.id)));
   }
 
-  private selectedPurchaseComponent(): ComponentStock | undefined {
-    return this.components.find(component => component.id === this.purchaseLine.componenteId);
+  private selectedPurchaseComponent(line: PurchaseLine): ComponentStock | undefined {
+    return this.components.find(component => component.id === line.componenteId);
   }
 
   unitLabel(unit: string): string {
@@ -645,43 +669,67 @@ export class AdminOperationsViewComponent {
     return labels[unit] ?? unit.toLowerCase();
   }
 
-  purchaseQuantityStep(): number {
-    return this.selectedPurchaseComponent()?.unidad === 'METRO' ? 0.01 : 1;
+  purchaseQuantityStep(line: PurchaseLine): number {
+    return this.selectedPurchaseComponent(line)?.unidad === 'METRO' ? 0.01 : 1;
   }
 
-  purchaseQuantityMin(): number {
-    return this.selectedPurchaseComponent()?.unidad === 'METRO' ? 0.01 : 1;
-  }
-
-  purchaseQuantityHelp(): string {
-    const component = this.selectedPurchaseComponent();
+  purchaseQuantityHelp(line: PurchaseLine): string {
+    const component = this.selectedPurchaseComponent(line);
     if (!component) return 'Selecciona un insumo para ver cómo se cuenta.';
     return component.unidad === 'METRO'
-      ? 'Metros: permite decimales.'
-      : `${this.unitLabel(component.unidad)}: ingresa un número entero.`;
+      ? 'Ingresa una cantidad en metros mayor que cero con hasta dos decimales.'
+      : `Ingresa un número entero de ${this.unitLabel(component.unidad)} mayor que cero.`;
   }
 
-  purchaseQuantityValid(): boolean {
-    const component = this.selectedPurchaseComponent();
-    const quantity = Number(this.purchaseLine.cantidad);
-    return !!component && Number.isFinite(quantity) && quantity > 0
-      && (component.unidad === 'METRO' || Number.isInteger(quantity));
+  purchaseQuantityValid(line: PurchaseLine): boolean {
+    const quantity = line.cantidad;
+    return quantity !== null && this.purchaseDecimalValid(quantity) && quantity > 0
+      && (this.purchaseQuantityStep(line) === 0.01 || Number.isInteger(quantity));
   }
 
-  purchaseQuantityError(): string {
-    const component = this.selectedPurchaseComponent();
-    if (!component) return 'Selecciona un insumo válido.';
-    return component.unidad === 'METRO'
-      ? 'Ingresa una cantidad de metros mayor que cero.'
-      : `La cantidad debe ser un número entero de ${this.unitLabel(component.unidad)}.`;
-  }
-
-  setPurchaseComponent(id: string): void {
-    this.purchaseLine.componenteId = id;
-    const component = this.selectedPurchaseComponent();
-    if (component && component.unidad !== 'METRO' && !Number.isInteger(Number(this.purchaseLine.cantidad))) {
-      this.purchaseLine.cantidad = Math.max(1, Math.round(Number(this.purchaseLine.cantidad) || 1));
+  setPurchaseComponent(line: PurchaseLine, id: string): void {
+    line.componenteId = id;
+    if (this.purchaseQuantityStep(line) === 1 && line.cantidad !== null && !Number.isInteger(line.cantidad)) {
+      line.cantidad = Math.max(1, Math.round(line.cantidad));
     }
+  }
+
+  changePurchaseVendor(id: string): void {
+    if (id === this.newPurchase.proveedorId) return;
+    this.newPurchase.proveedorId = id;
+    this.purchaseLines = [this.emptyPurchaseLine()];
+  }
+
+  canAddPurchaseLine(): boolean {
+    return this.purchaseLines.length < Math.min(30, this.allowedVendorComponents().length);
+  }
+
+  addPurchaseLine(): void {
+    if (this.canAddPurchaseLine()) this.purchaseLines.push(this.emptyPurchaseLine());
+  }
+
+  removePurchaseLine(index: number): void {
+    if (this.purchaseLines.length > 1) this.purchaseLines.splice(index, 1);
+  }
+
+  purchaseValid(): boolean {
+    const ids = new Set(this.allowedVendorComponents().map(component => component.id));
+    const components = this.purchaseLines.map(line => line.componenteId);
+    const lotCodes = this.purchaseLines.map(line => line.loteId.trim().toUpperCase()).filter(Boolean);
+    return !!this.newPurchase.fecha && this.newPurchase.fecha <= this.maxDate
+      && new Set(components).size === components.length
+      && new Set(lotCodes).size === lotCodes.length && lotCodes.every(code => /^[A-Z0-9][A-Z0-9-]{0,19}$/.test(code))
+      && this.purchaseLines.every(line => ids.has(line.componenteId) && this.purchaseQuantityValid(line)
+        && this.purchaseDecimalValid(line.precioUnitario));
+  }
+
+  private emptyPurchaseLine(): PurchaseLine {
+    return { componenteId: '', loteId: '', cantidad: 1, precioUnitario: 1 };
+  }
+
+  private purchaseDecimalValid(value: number | null): boolean {
+    return value !== null && Number.isFinite(value) && value >= 0 && value <= 99999999.99
+      && Math.abs(value * 100 - Math.round(value * 100)) < 1e-5;
   }
 
   hasVendorComp(vendor: Vendor, compId: string): boolean {
@@ -710,22 +758,26 @@ export class AdminOperationsViewComponent {
   }
 
   submitPurchase(): void {
+    if (this.busy || !this.purchaseValid()) return;
     this.createPurchase.emit({
       proveedorId: this.newPurchase.proveedorId,
       fecha: this.newPurchase.fecha,
       numeroDocumento: this.newPurchase.numeroDocumento.trim() || undefined,
-      detalles: [
-        {
-          componenteId: this.purchaseLine.componenteId,
-          precioUnitario: Number(this.purchaseLine.precioUnitario),
-          lotes: [
-            {
-              cantidad: Number(this.purchaseLine.cantidad),
-              ...(this.purchaseLine.loteId.trim() ? { id: this.purchaseLine.loteId.trim().toUpperCase() } : {})
-            }
-          ]
-        }
-      ]
+      detalles: this.purchaseLines.map(line => ({
+        componenteId: line.componenteId,
+        precioUnitario: line.precioUnitario,
+        lotes: [{
+          cantidad: line.cantidad,
+          ...(line.loteId.trim() ? { id: line.loteId.trim().toUpperCase() } : {})
+        }]
+      }))
     });
   }
+}
+
+interface PurchaseLine {
+  componenteId: string;
+  loteId: string;
+  cantidad: number | null;
+  precioUnitario: number | null;
 }

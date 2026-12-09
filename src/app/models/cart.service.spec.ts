@@ -48,15 +48,21 @@ describe('CartService', () => {
         ],
         cantidad: 1,
         subtotal: 48,
-        envio: 3.5,
-        total: 51.5,
+        ivaPorcentaje: 15,
+        iva: 7.2,
+        envio: null,
+        total: 55.2,
         actualizado: '2026-12-07T16:00:00Z'
       }
     });
 
     await addPromise;
     expect(service.itemCount()).toBe(1);
-    expect(service.cart().total).toBe(51.5);
+    expect(service.cart()).toMatchObject({ iva: 7.2, envio: null, total: 55.2 });
+    service.setShipping(3.5);
+    expect(service.cart()).toMatchObject({ iva: 7.73, envio: 3.5, total: 59.23 });
+    expect(service.quoteShipping(0)).toMatchObject({ iva: 7.2, envio: 0, total: 55.2 });
+    expect(service.cart().envio).toBe(3.5);
     expect(service.drawerOpen()).toBe(true);
   });
 
@@ -65,7 +71,7 @@ describe('CartService', () => {
     const deleteReq = httpMock.expectOne(`${environment.apiBaseUrl}/carrito/items/PRD001`);
     expect(deleteReq.request.method).toBe('DELETE');
     deleteReq.flush({
-      data: { items: [], cantidad: 0, subtotal: 0, envio: 0, total: 0, actualizado: null }
+      data: { items: [], cantidad: 0, subtotal: 0, ivaPorcentaje: 15, iva: 0, envio: null, total: 0, actualizado: null }
     });
     await promise;
     expect(service.itemCount()).toBe(0);

@@ -1,6 +1,40 @@
+import { ComponentStock, Vendor } from '../../models/domain.model';
 import { AdminOperationsViewComponent } from './admin-operations-view.component';
 
 describe('AdminOperationsViewComponent record filters', () => {
+  it('registra dos componentes y sus lotes en una sola recepción', () => {
+    const component = new AdminOperationsViewComponent();
+    component.components = [
+      { id: 'ROSA', estado: 'A', unidad: 'TALLO' },
+      { id: 'CINTA', estado: 'A', unidad: 'METRO' }
+    ] as ComponentStock[];
+    component.vendors = [{
+      id: 'PROV-001', estado: 'A',
+      proveedorComponenteList: [{ componenteId: 'ROSA', estado: 'A' }, { componenteId: 'CINTA', estado: 'A' }]
+    }] as Vendor[];
+    component.changePurchaseVendor('PROV-001');
+    component.setPurchaseComponent(component.purchaseLines[0], 'ROSA');
+    component.purchaseLines[0].cantidad = 4;
+    component.addPurchaseLine();
+    const second = component.purchaseLines[1];
+    expect(component.allowedVendorComponents(second).map(item => item.id)).toEqual(['CINTA']);
+    component.setPurchaseComponent(second, 'CINTA');
+    second.cantidad = 2.5;
+    second.loteId = 'cinta-01';
+    const emit = jest.spyOn(component.createPurchase, 'emit');
+    component.submitPurchase();
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+      proveedorId: 'PROV-001',
+      detalles: [
+        { componenteId: 'ROSA', precioUnitario: 1, lotes: [{ cantidad: 4 }] },
+        { componenteId: 'CINTA', precioUnitario: 1, lotes: [{ cantidad: 2.5, id: 'CINTA-01' }] }
+      ]
+    }));
+    component.createdPurchaseId = 'COM-01';
+    expect(component.purchaseLines).toHaveLength(1);
+    expect(component.purchaseLines[0].componenteId).toBe('');
+  });
+
   it('filters purchases by selected vendor and component', () => {
     const component = new AdminOperationsViewComponent();
     component.purchases = [{

@@ -36,6 +36,8 @@ Los identificadores de esta sección corresponden a OWASP Top 10:2021.
 
 El menú lateral de escritorio se convierte en un selector de módulo en pantallas estrechas. Cada módulo admite un acceso directo, por ejemplo `/admin?modulo=inventario`, sujeto a los permisos de la cuenta. Angular gestiona la navegación y el estado. Bootstrap y el SCSS del componente definen la presentación.
 
+En **Compras**, el botón **Agregar componente** permite registrar varios insumos del mismo proveedor en una recepción. **Consultar arreglos** filtra por código o nombre, ocasión y estado. En **Zonas de entrega** se puede editar el precio de envío de cada provincia. El carrito desglosa el IVA, y el resumen de compra actualiza el envío y el total al elegir dirección. Los cambios guardados muestran un aviso temporal en la esquina inferior izquierda.
+
 ## Scripts y ejecución local
 
 Requiere **Node.js 22+** y el backend ejecutándose en `http://localhost:5050` (configurado en `src/environments/environment.ts`).

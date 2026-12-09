@@ -1,11 +1,14 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { ApiRequestError } from '../../models/api.service';
 import { AuthService } from '../../models/auth.service';
 import { CartService } from '../../models/cart.service';
 import { CatalogService } from '../../models/catalog.service';
 import { CustomerService } from '../../models/customer.service';
-import { Address, DestinationsMap } from '../../models/domain.model';
+import { Address, DestinationsMap, ShippingRates } from '../../models/domain.model';
+import { NotificationService } from '../../models/notification.service';
 import { formatMoney, todayIso } from '../../models/format.util';
 import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-validation.util';
 
@@ -210,7 +213,8 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     </div>
                   </div>
                   <p class="small text-muted mt-3 mb-3">El pago es simulado; el servidor no procesa ni almacena datos de tarjeta.</p>
-                  <button type="submit" class="btn btn-violetta btn-lg w-100" [disabled]="submitting()">
+                  <button type="submit" class="btn btn-violetta btn-lg w-100"
+                    [disabled]="submitting() || showAddressForm() || savedRate() === null">
                     {{ submitting() ? 'Procesando pago simulado…' : 'Pagar ' + money(cart.cart().total) }}
                   </button>
                 </form>
@@ -230,14 +234,23 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     </li>
                   }
                 </ul>
-                <div class="d-flex justify-content-between small mb-1">
-                  <span>Subtotal</span><strong>{{ money(cart.cart().subtotal) }}</strong>
-                </div>
-                <div class="d-flex justify-content-between small mb-2">
-                  <span>Envío</span><strong>{{ money(cart.cart().envio) }}</strong>
-                </div>
-                <div class="d-flex justify-content-between fs-5 border-top pt-2">
-                  <strong>Total</strong><strong class="text-violetta">{{ money(cart.cart().total) }}</strong>
+                <div aria-live="polite">
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span>Subtotal</span><strong>{{ money(quote().subtotal) }}</strong>
+                  </div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span>IVA ({{ quote().ivaPorcentaje }} %)</span><strong>{{ money(quote().iva) }}</strong>
+                  </div>
+                  <div class="d-flex justify-content-between small mb-2">
+                    <span>Envío</span>
+                    @if (quote().envio; as fee) { <strong>{{ money(fee) }}</strong> }
+                    @else if (quote().envio === 0) { <strong>Gratis</strong> }
+                    @else { <span class="text-muted">Selecciona la provincia y ciudad</span> }
+                  </div>
+                  <div class="d-flex justify-content-between fs-5 border-top pt-2">
+                    <strong>{{ quote().envio === null ? 'Total sin envío' : 'Total' }}</strong>
+                    <strong class="text-violetta">{{ money(quote().total) }}</strong>
+                  </div>
                 </div>
               </div>
             </div>
@@ -253,6 +266,8 @@ export class CheckoutPageComponent implements OnInit {
   readonly cart = inject(CartService);
   private readonly catalog = inject(CatalogService);
   private readonly customer = inject(CustomerService);
+  private readonly notifications = inject(NotificationService);
+  private readonly shippingRates = signal<ShippingRates | null>(null);
 
   readonly minDate = todayIso();
   readonly addresses = signal<Address[]>([]);
@@ -295,6 +310,21 @@ export class CheckoutPageComponent implements OnInit {
     referencia: ['', Validators.maxLength(250)],
     principal: [false]
   });
+
+  private readonly chosenAddressId = toSignal(this.checkoutForm.controls.direccionId.valueChanges, { initialValue: '' });
+  private readonly draftProvince = toSignal(this.addressForm.controls.provincia.valueChanges, { initialValue: '' });
+  private readonly draftCity = toSignal(this.addressForm.controls.ciudad.valueChanges, { initialValue: '' });
+  readonly savedRate = computed(() => this.rateFor(this.addresses().find(row => row.id === Number(this.chosenAddressId()))));
+  readonly quote = computed(() => {
+    const amount = this.showAddressForm()
+      ? this.rateFor({ provincia: this.draftProvince(), ciudad: this.draftCity() })
+      : this.savedRate();
+    return this.cart.quoteShipping(amount);
+  });
+
+  constructor() {
+    effect(() => this.cart.setShipping(this.savedRate()));
+  }
 
   ngOnInit(): void {
     const user = this.auth.user();
@@ -378,6 +408,7 @@ export class CheckoutPageComponent implements OnInit {
         ...raw,
         principal: raw.principal ? 'S' : 'N'
       });
+      this.notifications.saved('Dirección guardada correctamente.');
       await this.loadAddresses(created.id);
       this.addressForm.reset({ principal: false });
       this.showAddressForm.set(false);
@@ -389,6 +420,7 @@ export class CheckoutPageComponent implements OnInit {
   }
 
   async submitOrder(): Promise<void> {
+    if (this.submitting() || this.showAddressForm() || this.savedRate() === null) return;
     if (this.checkoutForm.invalid) {
       this.checkoutForm.markAllAsTouched();
       this.errorMessage.set('Corrige los campos marcados en rojo para continuar.');
@@ -409,6 +441,7 @@ export class CheckoutPageComponent implements OnInit {
       const order = await this.customer.checkout(
         {
           metodoPago: 'TARJETA',
+          totalCotizado: this.quote().total,
           observacion: raw.observacion.trim() || undefined,
           entrega: {
             tipo: 'DOMICILIO',
@@ -423,13 +456,19 @@ export class CheckoutPageComponent implements OnInit {
         this.idempotencyKey
       );
       this.confirmedOrderId.set(order.id);
+      this.notifications.saved('Pedido registrado correctamente.');
       this.checkoutForm.patchValue({ cardNumber: '', cardHolder: '', cardExpiry: '', cardCvv: '' });
       this.idempotencyKey = '';
       this.dedications = {};
       this.cart.reset();
       void this.catalog.loadCatalog();
     } catch (error) {
-      this.idempotencyKey = '';
+      if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500) {
+        this.idempotencyKey = '';
+        if (error.status === 409) {
+          await Promise.allSettled([this.cart.loadCart(), this.loadShippingRates(), this.loadAddresses(Number(raw.direccionId))]);
+        }
+      }
       this.errorMessage.set(error instanceof Error ? error.message : 'No se pudo completar el pedido.');
     } finally {
       this.submitting.set(false);
@@ -441,7 +480,8 @@ export class CheckoutPageComponent implements OnInit {
       await this.cart.loadCart();
       const [options, destinations] = await Promise.all([
         this.catalog.loadOptions(),
-        this.customer.getDestinations()
+        this.customer.getDestinations(),
+        this.loadShippingRates()
       ]);
       this.slots.set(options.franjas);
       if (options.franjas.length) {
@@ -453,6 +493,19 @@ export class CheckoutPageComponent implements OnInit {
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'No se pudieron cargar los datos del pedido.');
     }
+  }
+
+  private async loadShippingRates(): Promise<void> {
+    this.shippingRates.set(await this.customer.getShippingRates());
+  }
+
+  private rateFor(place: Pick<Address, 'provincia' | 'ciudad'> | undefined): number | null {
+    const pricing = this.shippingRates();
+    if (!place?.provincia || !place.ciudad || !pricing) return null;
+    const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const province = Object.keys(pricing.tarifas).find(value => normalize(value) === normalize(place.provincia));
+    if (province === pricing.gratis.provincia && normalize(place.ciudad) === normalize(pricing.gratis.ciudad)) return 0;
+    return province ? pricing.tarifas[province] : null;
   }
 
   private async loadAddresses(preferredId?: number): Promise<void> {

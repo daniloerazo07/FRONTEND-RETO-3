@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiRequestError } from '../../models/api.service';
 import { AuthService } from '../../models/auth.service';
 import { CartService } from '../../models/cart.service';
+import { NotificationService } from '../../models/notification.service';
 
 @Component({
   selector: 'app-login-page',
@@ -173,6 +174,7 @@ export class LoginPageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly cart = inject(CartService);
+  private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -215,12 +217,13 @@ export class LoginPageComponent {
       return;
     }
     const raw = this.registerForm.getRawValue();
-    await this.authenticate(() =>
-      this.auth.register({
+    await this.authenticate(async () => {
+      await this.auth.register({
         ...raw,
         telefono: raw.telefono.trim() || undefined
-      })
-    );
+      });
+      this.notifications.saved('Cuenta creada correctamente.');
+    });
   }
 
   private async authenticate(action: () => Promise<unknown>): Promise<void> {

@@ -5,8 +5,10 @@ import {
   OptionsConfig,
   Role,
   RoleCode,
+  ShippingRates,
   User
 } from '../../models/domain.model';
+import { formatMoney } from '../../models/format.util';
 
 @Component({
   selector: 'app-admin-users-tables-view',
@@ -193,15 +195,39 @@ import {
           </div>
         </details>
       </details>
+      <p class="small text-muted">La tarifa aplica a las ciudades de cada provincia. Quito tiene envío gratis.</p>
       <div class="table-responsive">
         <table class="table table-sm table-bordered bg-white">
-          <thead class="table-light"><tr><th>Provincia</th><th>Ciudades disponibles</th></tr></thead>
+          <thead class="table-light"><tr><th scope="col">Provincia</th><th scope="col">Ciudades disponibles</th><th scope="col">Precio de envío (USD)</th></tr></thead>
           <tbody>
             @for (entry of filteredDestinations(); track entry.province) {
-              <tr><td>{{ entry.province }}</td><td>{{ entry.cities.join(', ') }}</td></tr>
+              <tr class="align-middle">
+                <th scope="row">{{ entry.province }}</th>
+                <td>{{ entry.cities.join(', ') || 'Sin ciudades registradas' }}</td>
+                <td>
+                  @if (editingProvince === entry.province) {
+                    <form class="d-flex flex-wrap gap-2" (ngSubmit)="emitShippingRate(entry.province)">
+                      <input name="tarifa" type="number" class="form-control form-control-sm w-auto" min="0" max="99999" step="0.01"
+                        required [(ngModel)]="shippingDraft" [attr.aria-label]="'Precio de envío de ' + entry.province">
+                      <button type="submit" class="btn btn-sm btn-violetta" [disabled]="busy || !shippingDraftValid(entry.province)">
+                        Guardar
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy" (click)="editingProvince = ''">
+                        Cerrar
+                      </button>
+                    </form>
+                  } @else {
+                    <div class="d-flex align-items-center gap-2">
+                      <span>{{ money(shippingRates?.tarifas?.[entry.province] ?? 0) }}</span>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy || !shippingRates"
+                        [attr.aria-label]="'Editar precio de envío de ' + entry.province" (click)="editShippingRate(entry.province)">Editar</button>
+                    </div>
+                  }
+                </td>
+              </tr>
             }
             @if (!filteredDestinations().length) {
-              <tr><td colspan="2" class="text-center text-muted">No hay zonas que coincidan con el filtro.</td></tr>
+              <tr><td colspan="3" class="text-center text-muted">No hay zonas que coincidan con el filtro.</td></tr>
             }
           </tbody>
         </table>
@@ -216,6 +242,7 @@ export class AdminUsersTablesViewComponent {
   @Input() rolesCatalog: Role[] = [];
   @Input() config: OptionsConfig | null = null;
   @Input() destinations: DestinationsMap = {};
+  @Input() shippingRates: ShippingRates | null = null;
   @Input() busy = false;
 
   @Output() createUser = new EventEmitter<Record<string, unknown>>();
@@ -223,12 +250,16 @@ export class AdminUsersTablesViewComponent {
   @Output() updateUserState = new EventEmitter<{ id: string; estado: string }>();
   @Output() createCity = new EventEmitter<{ provincia: string; ciudad: string }>();
   @Output() createProvince = new EventEmitter<string>();
+  @Output() saveShippingRate = new EventEmitter<{ provincia: string; tarifa: number }>();
 
   newUser = { cedula: '', nombre: '', apellido: '', correo: '', password: '' };
   newUserRoles = new Set<RoleCode>(['EMP']);
   userRolesDraft: Record<string, Set<RoleCode>> = {};
   newCity = { provincia: '', ciudad: '' };
   newProvince = '';
+  editingProvince = '';
+  shippingDraft: number | null = null;
+  money = formatMoney;
   userFilterDraft = { texto: '', rol: '', estado: '' };
   userFilter = { texto: '', rol: '', estado: '' };
   cityFilterDraft = { provincia: '', ciudad: '' };
@@ -256,9 +287,26 @@ export class AdminUsersTablesViewComponent {
         cities: filter.ciudad ? cities.filter(city => city === filter.ciudad) : cities
       }))
       .filter(entry =>
-        (!filter.provincia || entry.province === filter.provincia) && entry.cities.length > 0
+        (!filter.provincia || entry.province === filter.provincia) && (!filter.ciudad || entry.cities.length > 0)
       )
       .sort((a, b) => a.province.localeCompare(b.province, 'es'));
+  }
+
+  editShippingRate(province: string): void {
+    this.editingProvince = province;
+    this.shippingDraft = this.shippingRates?.tarifas[province] ?? null;
+  }
+
+  shippingDraftValid(province: string): boolean {
+    const value = this.shippingDraft;
+    return value !== null && Number.isFinite(value) && value >= 0 && value <= 99999
+      && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8 && value !== this.shippingRates?.tarifas[province];
+  }
+
+  emitShippingRate(province: string): void {
+    if (!this.busy && this.shippingDraft !== null && this.shippingDraftValid(province)) {
+      this.saveShippingRate.emit({ provincia: province, tarifa: this.shippingDraft });
+    }
   }
 
   citiesForProvince(province: string): string[] {

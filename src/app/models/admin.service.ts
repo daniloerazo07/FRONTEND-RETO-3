@@ -40,6 +40,10 @@ export class AdminService {
     return this.api.put<{ data: BusinessSettings }>('/admin/configuracion-comercial', settings).then(res => res.data);
   }
 
+  updateShippingRate(update: { provincia: string; tarifa: number }): Promise<unknown> {
+    return this.api.put('/admin/tarifas-envio', update);
+  }
+
   getAdminProducts(): Promise<Product[]> {
     return this.api.allPages<Product>('/admin/productos');
   }

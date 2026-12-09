@@ -113,11 +113,19 @@ import { formatDateTime, formatMoney, safeImageUrl } from '../../models/format.u
               <strong>{{ money(cart.subtotal) }}</strong>
             </div>
             <div class="d-flex justify-content-between small mb-1">
+              <span>IVA ({{ cart.ivaPorcentaje }} %)</span>
+              <strong>{{ money(cart.iva) }}</strong>
+            </div>
+            <div class="d-flex justify-content-between small mb-1">
               <span>Entrega estimada</span>
-              <strong>{{ money(cart.envio) }}</strong>
+              @if (cart.envio === null) {
+                <span class="text-muted">Al elegir la dirección</span>
+              } @else {
+                <strong>{{ cart.envio === 0 ? 'Gratis' : money(cart.envio) }}</strong>
+              }
             </div>
             <div class="d-flex justify-content-between fs-5 mb-2">
-              <span class="fw-bold">Total</span>
+              <span class="fw-bold">{{ cart.envio === null ? 'Total sin envío' : 'Total' }}</span>
               <strong class="text-violetta">{{ money(cart.total) }}</strong>
             </div>
             @if (cart.actualizado) {

@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../models/auth.service';
 import { CustomerService } from '../../models/customer.service';
 import { Address, DestinationsMap, Invoice, Order } from '../../models/domain.model';
+import { NotificationService } from '../../models/notification.service';
 import { OrderCardViewComponent } from '../../views/order-card/order-card-view.component';
 
 @Component({
@@ -162,6 +163,7 @@ import { OrderCardViewComponent } from '../../views/order-card/order-card-view.c
   `
 })
 export class AccountPageComponent implements OnInit {
+  private readonly notifications = inject(NotificationService);
   readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly customer = inject(CustomerService);
@@ -245,7 +247,8 @@ export class AccountPageComponent implements OnInit {
         await this.customer.createAddress(payload);
       }
       this.editingAddressOpen.set(false);
-      this.addressFeedback.set('Dirección guardada.');
+      this.addressFeedback.set('');
+      this.notifications.saved('Dirección guardada correctamente.');
       await this.loadAddresses();
     } catch (error) {
       this.addressFeedback.set(error instanceof Error ? error.message : 'No se pudo guardar.');
@@ -259,7 +262,8 @@ export class AccountPageComponent implements OnInit {
     if (!window.confirm(`¿Eliminar la dirección ${label}?`)) return;
     try {
       await this.customer.deleteAddress(addr.id);
-      this.addressFeedback.set('Dirección eliminada.');
+      this.addressFeedback.set('');
+      this.notifications.saved('Dirección eliminada correctamente.');
       await this.loadAddresses();
     } catch (error) {
       this.addressFeedback.set(error instanceof Error ? error.message : 'No se pudo eliminar.');
@@ -307,7 +311,8 @@ export class AccountPageComponent implements OnInit {
     try {
       await action();
       this.focusedOrderId.set(orderId);
-      this.ordersFeedback.set('Pedido actualizado.');
+      this.ordersFeedback.set('');
+      this.notifications.saved('Pedido actualizado correctamente.');
       await this.loadOrders(this.orderPage());
     } catch (error) {
       this.orderErrors.update(curr => ({

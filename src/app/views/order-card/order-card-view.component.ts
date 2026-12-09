@@ -49,6 +49,12 @@ import { formatCalendarDate, formatDateTime, formatMoney, orderStateLabel } from
           @if (order.entrega.fechaReal) {
             <p class="small text-success mb-2">Entregado el {{ date(order.entrega.fechaReal) }}</p>
           }
+          @if (order.ivaPorcentaje !== null && order.ivaPorcentaje !== undefined) {
+            <p class="small mb-2">
+              Subtotal {{ money(order.subtotal) }} · Envío {{ money(order.costoEnvio) }} ·
+              IVA ({{ order.ivaPorcentaje }} %) {{ money(order.iva) }}
+            </p>
+          }
 
           <h4 class="h6 mt-3">Arreglos</h4>
           <ul class="list-group list-group-flush mb-3">

@@ -6,6 +6,7 @@ import { AdminService } from '../../models/admin.service';
 import { AuthService } from '../../models/auth.service';
 import { CatalogService } from '../../models/catalog.service';
 import { CustomerService } from '../../models/customer.service';
+import { NotificationService } from '../../models/notification.service';
 import {
   AdminSummary,
   BusinessSettings,
@@ -21,6 +22,7 @@ import {
   ProductionOrder,
   Purchase,
   Role,
+  ShippingRates,
   StockAlerts,
   StockReservation,
   User,
@@ -77,6 +79,7 @@ export class AdminPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly notifications = inject(NotificationService);
   private loadVersion = 0;
 
   readonly overview = OVERVIEW;
@@ -117,7 +120,9 @@ export class AdminPageComponent implements OnInit {
   readonly users = signal<User[]>([]);
   readonly rolesCatalog = signal<Role[]>([]);
   readonly destinations = signal<DestinationsMap>({});
-  businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0, deliveryFee: 3.5 };
+  readonly shippingRates = signal<ShippingRates | null>(null);
+  readonly createdPurchaseId = signal('');
+  businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0 };
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
   readonly orderProduction = signal<Record<string, ProductionOrder | undefined>>({});
@@ -161,10 +166,10 @@ export class AdminPageComponent implements OnInit {
   }
 
   onCreateProduct = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createProduct(body));
-  onCreateOccasion = (body: { nombre: string; detalle: string }) => this.runMutation(async () => {
-    await this.admin.createOccasion(body);
-    this.config.set(await this.catalog.refreshOptions());
-  });
+  onCreateOccasion = (body: { nombre: string; detalle: string }) => this.runMutation(
+    () => this.admin.createOccasion(body),
+    async () => { this.config.set(await this.catalog.refreshOptions()); }
+  );
   onUpdateProduct = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.updateProduct(e.id, e.body));
   onUpdateRecipe = (e: { id: string; receta: { componenteId: string; cantidad: number }[] }) => this.runMutation(() => this.admin.updateRecipe(e.id, e.receta));
   onDeactivateProduct = (id: string) => this.runMutation(() => this.admin.deactivateProduct(id));
@@ -180,7 +185,10 @@ export class AdminPageComponent implements OnInit {
   onCreateVendor = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createVendor(body));
   onSaveVendorComponents = (e: { id: string; componentes: string[] }) => this.runMutation(() => this.admin.updateVendorComponents(e.id, e.componentes));
   onDeactivateVendor = (id: string) => this.runMutation(() => this.admin.deactivateVendor(id));
-  onCreatePurchase = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createPurchase(body));
+  onCreatePurchase = (body: Record<string, unknown>) => this.runMutation(async () => {
+    const purchase = await this.admin.createPurchase(body);
+    this.createdPurchaseId.set(purchase.id);
+  });
   onRevisePurchase = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.revisePurchase(e.id, e.body));
   onAnnulInvoice = (id: string) => this.runMutation(() => this.admin.annulInvoice(id));
   onCreateUser = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createUser(body));
@@ -188,17 +196,17 @@ export class AdminPageComponent implements OnInit {
   onUpdateUserState = (e: { id: string; estado: string }) => this.runMutation(() => this.admin.updateUserState(e.id, e.estado));
   onCreateCity = (e: { provincia: string; ciudad: string }) => this.runMutation(() => this.admin.createCity(e.provincia, e.ciudad));
   onCreateProvince = (provincia: string) => this.runMutation(() => this.admin.createProvince(provincia));
+  onSaveShippingRate = (update: { provincia: string; tarifa: number }) => this.runMutation(() => this.admin.updateShippingRate(update));
   onSaveBusinessSettings = () => this.runMutation(() => this.admin.updateBusinessSettings(this.businessSettingsDraft));
 
   businessSettingsValid(): boolean {
     const validDecimal = (value: number, max: number) => Number.isFinite(value)
       && value >= 0 && value <= max
       && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8;
-    return validDecimal(this.businessSettingsDraft.ivaPorcentaje, 100)
-      && validDecimal(this.businessSettingsDraft.deliveryFee, 99999);
+    return validDecimal(this.businessSettingsDraft.ivaPorcentaje, 100);
   }
 
-  async runMutation(action: () => Promise<unknown>): Promise<void> {
+  async runMutation(action: () => Promise<unknown>, refreshOptions?: () => Promise<void>): Promise<void> {
     if (this.busy()) return;
     const workflow = this.activeTab();
     this.busy.set(true);
@@ -206,8 +214,9 @@ export class AdminPageComponent implements OnInit {
     this.feedbackError.set(false);
     try {
       await action();
+      this.notifications.saved();
       if (this.activeTab() === workflow) {
-        this.feedback.set('Cambios guardados correctamente.');
+        if (refreshOptions) await refreshOptions();
         await this.loadCurrentModule();
       }
     } catch (error) {
@@ -355,8 +364,13 @@ export class AdminPageComponent implements OnInit {
           break;
         }
         case 'ciudades': {
-          const destinations = await this.customer.getDestinations();
-          commit(() => this.destinations.set(destinations));
+          const [destinations, rates] = await Promise.all([
+            this.customer.getDestinations(), this.customer.getShippingRates()
+          ]);
+          commit(() => {
+            this.destinations.set(destinations);
+            this.shippingRates.set(rates);
+          });
           break;
         }
       }

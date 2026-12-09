@@ -107,14 +107,14 @@ import { formatMoney } from '../../models/format.util';
 
       <div class="card mb-4 shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
-          <strong>Ocasiones del catálogo</strong>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showOccasionForm = !showOccasionForm">
+          <strong>Crear ocasión</strong>
+          <button type="button" class="btn btn-sm btn-violetta" [attr.aria-expanded]="showOccasionForm"
+            (click)="showOccasionForm = !showOccasionForm">
             {{ showOccasionForm ? 'Cerrar' : '+ Nueva ocasión' }}
           </button>
         </div>
-        <div class="card-body">
-          <p class="small text-muted">Agrega una ocasión una sola vez. Después aparecerá como opción al clasificar los arreglos y en los filtros de la tienda.</p>
-          @if (showOccasionForm) {
+        @if (showOccasionForm) {
+          <div class="card-body">
             <div class="row g-2 align-items-end">
               <div class="col-md-4">
                 <label class="form-label small" for="new-occasion-name">Nombre de la ocasión</label>
@@ -127,21 +127,52 @@ import { formatMoney } from '../../models/format.util';
                   maxlength="120" placeholder="Ej.: Flores para celebrar un logro">
               </div>
               <div class="col-md-2">
-                <button type="button" class="btn btn-sm btn-leaf w-100" [disabled]="busy || newOccasion.nombre.trim().length < 2"
+                <button type="button" class="btn btn-sm btn-violetta w-100" [disabled]="busy || newOccasion.nombre.trim().length < 2"
                   (click)="submitOccasion()">
                   Agregar ocasión
                 </button>
               </div>
             </div>
-          }
-          <div class="small mt-2"><strong>Ocasiones disponibles:</strong>
-            {{ occasionNames() || 'Todavía no hay ocasiones.' }}
+            <div class="small mt-2"><strong>Ocasiones disponibles:</strong>
+              {{ occasionNames() || 'Todavía no hay ocasiones.' }}
+            </div>
           </div>
-        </div>
+        }
       </div>
     }
 
-    @for (product of products; track product.id) {
+    <details class="record-query mb-3">
+      <summary>Consultar arreglos</summary>
+      <form class="record-query__content" (ngSubmit)="applyProductFilter()">
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small" for="product-filter-text">Código o nombre</label>
+            <input id="product-filter-text" name="texto" type="search" class="form-control" [(ngModel)]="productFilterDraft.texto">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small" for="product-filter-category">Ocasión</label>
+            <select id="product-filter-category" name="ocasion" class="form-select" [(ngModel)]="productFilterDraft.ocasion">
+              <option value="">Todas</option>
+              @for (occasion of config?.ocasiones ?? []; track occasion.id) {
+                <option [value]="occasion.id">{{ occasion.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small" for="product-filter-status">Estado</label>
+            <select id="product-filter-status" name="estado" class="form-select" [(ngModel)]="productFilterDraft.estado">
+              <option value="">Todos</option><option value="A">Activo</option><option value="I">Inactivo</option>
+            </select>
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-violetta">Buscar arreglos</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="clearProductFilter()">Limpiar filtros</button>
+          </div>
+        </div>
+      </form>
+    </details>
+
+    @for (product of filteredProducts(); track product.id) {
       <div class="card mb-2 shadow-sm">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div>
@@ -259,6 +290,8 @@ import { formatMoney } from '../../models/format.util';
           </div>
         }
       </div>
+    } @empty {
+      <p class="text-muted" role="status">No hay arreglos que coincidan con los filtros.</p>
     }
   `
 })
@@ -282,12 +315,34 @@ export class AdminProductsViewComponent {
   newProd = { nombre: '', descripcion: '', imagen: '', estado: 'A' };
   newCategories = new Set<string>();
   newRecipe: RecipeLine[] = [{ componenteId: '', cantidad: 1 }];
+  productFilterDraft = { texto: '', ocasion: '', estado: '' };
+  productFilter = { ...this.productFilterDraft };
 
   editDraft: { nombre: string; descripcion: string; imagen: string; estado: string } | null = null;
   editCategories = new Set<string>();
   editRecipe: RecipeLine[] = [];
 
   money = formatMoney;
+
+  filteredProducts(): Product[] {
+    const { texto, ocasion, estado } = this.productFilter;
+    const normalized = (value: string) => value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const query = normalized(texto);
+    return this.products.filter(product =>
+      (!query || normalized(product.id + ' ' + product.nombre).includes(query)) &&
+      (!ocasion || product.categorias.includes(ocasion)) &&
+      (!estado || product.estado === estado)
+    );
+  }
+
+  applyProductFilter(): void {
+    this.productFilter = { ...this.productFilterDraft };
+  }
+
+  clearProductFilter(): void {
+    this.productFilterDraft = { texto: '', ocasion: '', estado: '' };
+    this.applyProductFilter();
+  }
 
   occasionNames(): string {
     return (this.config?.ocasiones ?? []).map(item => item.nombre).join(', ');
