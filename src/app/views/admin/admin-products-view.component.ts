@@ -253,7 +253,12 @@ import { AdminTableComponent } from './admin-table.component';
                           </label>
                         }
                       </div>
-                      <div class="d-flex flex-wrap gap-2 mb-3">
+                        @if (editDraft.estado === 'A' && product.cantidadFabricable < 1) {
+                          <p class="small text-danger mb-2" role="alert">
+                            No se puede activar el arreglo porque no hay insumos suficientes para fabricar al menos uno.
+                          </p>
+                        }
+                        <div class="d-flex flex-wrap gap-2 mb-3">
                         <button type="button" class="btn btn-sm btn-leaf" [disabled]="busy" (click)="submitUpdate(product.id)">
                           Guardar cambios
                         </button>
@@ -377,7 +382,7 @@ export class AdminProductsViewComponent {
       (!query || normalized(product.id + ' ' + product.nombre).includes(query)) &&
       (!ocasion || product.categorias.includes(ocasion)) &&
       (!estado || product.estado === estado)
-    );
+    ).sort((a, b) => Number(a.estado === 'I') - Number(b.estado === 'I'));
   }
 
   applyProductFilter(): void {
@@ -515,9 +520,11 @@ export class AdminProductsViewComponent {
 
   submitUpdate(id: string): void {
     if (!this.editDraft) return;
+    const { estado, ...details } = this.editDraft;
+    const previousState = this.products.find(product => product.id === id)?.estado;
     this.updateProduct.emit({
       id,
-      body: { ...this.editDraft, categorias: [...this.editCategories] }
+      body: { ...details, ...(estado === previousState ? {} : { estado }), categorias: [...this.editCategories] }
     });
   }
 

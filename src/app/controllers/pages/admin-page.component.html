@@ -110,6 +110,7 @@
         }
 
         @case ('pedidos') {
+          <app-admin-order-form [busy]="busy()" (registered)="onOrderRegistered($event)" />
           <app-admin-table heading="Registro de pedidos">
             <table class="table">
               <thead>
@@ -295,3 +296,21 @@
     }
   </section>
 </div>
+
+@if (auth.isAdmin() && !notifications.message()) {
+  @if (restockOffers()[0]; as offer) {
+    <aside class="restock-notice position-fixed bottom-0 start-0 m-3 p-3 bg-white shadow rounded-3 border"
+      role="region" aria-label="Arreglo con insumos disponibles" aria-live="polite">
+      <p class="fw-bold text-violetta mb-1">{{ offer.nombre }}</p>
+      <p class="small mb-3">Ya hay insumos suficientes para fabricar este arreglo. ¿Deseas volver a activarlo en el catálogo?</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-violetta" [disabled]="busy()" (click)="onRespondToRestock(offer.id, true)">
+          Sí, activar
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()" (click)="onRespondToRestock(offer.id, false)">
+          No, mantener inactivo
+        </button>
+      </div>
+    </aside>
+  }
+}

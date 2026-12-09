@@ -50,6 +50,28 @@ export interface Product {
   receta?: RecipeLine[];
 }
 
+export interface RestockOffer {
+  id: string;
+  nombre: string;
+  cantidadFabricable: number;
+}
+
+export type OrderCustomer = Pick<User, 'id' | 'nombre' | 'apellido' | 'telefono'>;
+
+export interface ManualOrderInput {
+  clienteId: string;
+  items: { productoId: string; cantidad: number; mensaje?: string }[];
+  observacion?: string;
+  entrega: {
+    tipo: 'DOMICILIO' | 'RETIRO';
+    fechaProgramada: string;
+    direccionId?: number;
+    nombreDestinatario?: string;
+    telefonoDestinatario?: string;
+    franja?: string;
+  };
+}
+
 export interface Occasion {
   id: string;
   nombre: string;

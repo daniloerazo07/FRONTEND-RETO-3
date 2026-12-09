@@ -21,6 +21,8 @@ describe('AdminPageComponent', () => {
   let listPayments: jest.Mock;
   let createProduct: jest.Mock;
   let createOccasion: jest.Mock;
+  let getRestockOffers: jest.Mock;
+  let respondToRestock: jest.Mock;
 
   beforeEach(() => {
     params = new BehaviorSubject(convertToParamMap({ modulo: 'resumen' }));
@@ -32,13 +34,17 @@ describe('AdminPageComponent', () => {
     listPayments = jest.fn(async () => []);
     createProduct = jest.fn(async () => ({ id: 'PRD099' }));
     createOccasion = jest.fn(async () => undefined);
+    getRestockOffers = jest.fn(async () => []);
+    respondToRestock = jest.fn(async () => undefined);
     TestBed.configureTestingModule({
       imports: [AdminPageComponent],
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { queryParamMap: params } },
         { provide: AuthService, useValue: { isAdmin, user: () => null } },
-        { provide: AdminService, useValue: { getSummary, listOrders, updateShippingRate, listPayments, createProduct, createOccasion } },
+        { provide: AdminService, useValue: {
+          getSummary, listOrders, updateShippingRate, listPayments, createProduct, createOccasion, getRestockOffers, respondToRestock
+        } },
         { provide: CartService, useValue: { applyShippingRate } },
         { provide: CatalogService, useValue: { loadOptions: async () => null, refreshOptions: async () => null } },
         { provide: CustomerService, useValue: {} }
@@ -146,6 +152,15 @@ describe('AdminPageComponent', () => {
 
     expect(updateShippingRate).toHaveBeenCalledWith({ provincia: 'Tungurahua', tarifa: 9 });
     expect(applyShippingRate).toHaveBeenCalledWith({ provincia: 'Tungurahua', tarifa: 9 });
+  });
+
+  it('resuelve la alerta en el servidor y retira el arreglo rechazado del aviso', async () => {
+    const component = TestBed.createComponent(AdminPageComponent).componentInstance;
+    component.restockOffers.set([{ id: 'PRD099', nombre: 'Ramo', cantidadFabricable: 2 }]);
+    await component.onRespondToRestock('PRD099', false);
+
+    expect(respondToRestock).toHaveBeenCalledWith('PRD099', false);
+    expect(component.restockOffers()).toEqual([]);
   });
 
   it('descarta la respuesta anterior cuando el usuario cambia rápidamente de módulo', async () => {

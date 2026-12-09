@@ -1,13 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from './api.service';
 import {
+  Address,
   AdminSummary,
   BusinessSettings,
   ComponentStock,
   InventoryMovement,
   Invoice,
   Lot,
+  ManualOrderInput,
   Order,
+  OrderCustomer,
   OrderDelivery,
   PagedResponse,
   PaymentRecord,
@@ -15,6 +18,7 @@ import {
   ProductionOrder,
   Purchase,
   RecipeLine,
+  RestockOffer,
   Role,
   RoleCode,
   ShippingRateUpdate,
@@ -66,8 +70,28 @@ export class AdminService {
     return this.api.delete<void>(`/productos/${encodeURIComponent(id)}`);
   }
 
+  getRestockOffers(): Promise<RestockOffer[]> {
+    return this.api.get<{ data: RestockOffer[] }>('/productos/reabastecidos').then(res => res.data);
+  }
+
+  respondToRestock(id: string, aceptar: boolean): Promise<void> {
+    return this.api.patch<void>(`/productos/${encodeURIComponent(id)}/reactivacion`, { aceptar });
+  }
+
   listOrders(page = 1, limit = 12): Promise<PagedResponse<Order>> {
     return this.api.get<PagedResponse<Order>>(`/pedidos?limit=${limit}&page=${page}`);
+  }
+
+  listOrderCustomers(): Promise<OrderCustomer[]> {
+    return this.api.allPages<OrderCustomer>('/pedidos/clientes');
+  }
+
+  listOrderAddresses(customerId: string): Promise<Address[]> {
+    return this.api.get<{ data: Address[] }>(`/pedidos/clientes/${encodeURIComponent(customerId)}/direcciones`).then(res => res.data);
+  }
+
+  registerOrder(input: ManualOrderInput, key: string): Promise<Order> {
+    return this.api.post<{ data: Order }>('/pedidos/registro', input, key).then(res => res.data);
   }
 
   getProductionOrder(id: string): Promise<ProductionOrder> {

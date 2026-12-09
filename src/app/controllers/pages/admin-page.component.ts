@@ -1,5 +1,6 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, NgZone, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { interval } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AdminService } from '../../models/admin.service';
@@ -23,6 +24,7 @@ import {
   Product,
   ProductionOrder,
   Purchase,
+  RestockOffer,
   Role,
   ShippingRateUpdate,
   ShippingRates,
@@ -34,6 +36,7 @@ import {
 import { formatDateTime, formatMoney, orderStateLabel } from '../../models/format.util';
 import { AdminInventoryViewComponent } from '../../views/admin/admin-inventory-view.component';
 import { AdminOperationsViewComponent } from '../../views/admin/admin-operations-view.component';
+import { AdminOrderFormComponent } from '../../views/admin/admin-order-form.component';
 import { AdminPaymentsViewComponent } from '../../views/admin/admin-payments-view.component';
 import { AdminProductsViewComponent } from '../../views/admin/admin-products-view.component';
 import { AdminTableComponent } from '../../views/admin/admin-table.component';
@@ -73,6 +76,7 @@ type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][n
     AdminTableComponent,
     AdminInventoryViewComponent,
     AdminOperationsViewComponent,
+    AdminOrderFormComponent,
     AdminPaymentsViewComponent,
     AdminUsersTablesViewComponent
   ],
@@ -88,8 +92,10 @@ export class AdminPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly notifications = inject(NotificationService);
+  private readonly zone = inject(NgZone);
+  readonly notifications = inject(NotificationService);
   private loadVersion = 0;
+  private restockVersion = 0;
 
   readonly overview = OVERVIEW;
   readonly navigation = computed(() =>
@@ -136,6 +142,7 @@ export class AdminPageComponent implements OnInit {
   readonly createdProductId = signal('');
   readonly createdOccasionName = signal('');
   readonly savedVendor = signal<{ id: string } | null>(null);
+  readonly restockOffers = signal<RestockOffer[]>([]);
   businessSettingsDraft: BusinessSettings = { ivaPorcentaje: 0 };
 
   readonly orderInvoices = signal<Record<string, Invoice | undefined>>({});
@@ -146,8 +153,15 @@ export class AdminPageComponent implements OnInit {
   orderLabel = orderStateLabel;
 
   ngOnInit(): void {
-    this.destroyRef.onDestroy(() => { this.loadVersion += 1; });
+    this.destroyRef.onDestroy(() => {
+      this.loadVersion += 1;
+      this.restockVersion += 1;
+    });
     void this.loadOptions();
+    void this.loadRestockOffers();
+    this.zone.runOutsideAngular(() => {
+      interval(30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => void this.loadRestockOffers());
+    });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const key = this.resolveModule(params.get('modulo'));
       if (key === this.activeTab() && (this.moduleReady() || this.loading())) return;
@@ -207,6 +221,17 @@ export class AdminPageComponent implements OnInit {
   onUpdateProduct = (e: { id: string; body: Record<string, unknown> }) => this.runMutation(() => this.admin.updateProduct(e.id, e.body));
   onUpdateRecipe = (e: { id: string; receta: { componenteId: string; cantidad: number }[] }) => this.runMutation(() => this.admin.updateRecipe(e.id, e.receta));
   onDeactivateProduct = (id: string) => this.runMutation(() => this.admin.deactivateProduct(id));
+  onRespondToRestock = (id: string, aceptar: boolean) => this.runMutation(async () => {
+    await this.admin.respondToRestock(id, aceptar);
+    this.restockVersion += 1;
+    this.restockOffers.update(offers => offers.filter(offer => offer.id !== id));
+  });
+  onOrderRegistered(order: Order): void {
+    this.notifications.saved(`Pedido ${order.id} registrado.`);
+    this.openOrderId = order.id;
+    void this.loadCurrentModule(1);
+    void this.loadRestockOffers();
+  }
   onAdvanceOrder = (e: { orderId: string; estado: string }) => this.runMutation(() => this.admin.advanceOrderState(e.orderId, { estado: e.estado }));
   onCancelOrder = (orderId: string) => this.runMutation(() => this.customer.cancelOrder(orderId));
   onEmitInvoice = (e: { orderId: string; identificacion: string; nombreRazonSocial: string; direccion: string }) =>
@@ -271,6 +296,18 @@ export class AdminPageComponent implements OnInit {
       }
     } finally {
       this.busy.set(false);
+      void this.loadRestockOffers();
+    }
+  }
+
+  private async loadRestockOffers(): Promise<void> {
+    if (!this.auth.isAdmin()) return;
+    const version = ++this.restockVersion;
+    try {
+      const offers = await this.admin.getRestockOffers();
+      if (version === this.restockVersion) this.restockOffers.set(offers);
+    } catch {
+      // El aviso se vuelve a consultar sin interrumpir el módulo abierto.
     }
   }
 

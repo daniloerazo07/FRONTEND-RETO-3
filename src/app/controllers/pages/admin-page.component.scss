@@ -40,6 +40,11 @@
   overflow-wrap: anywhere;
 }
 
+.restock-notice {
+  width: min(24rem, calc(100% - 2rem));
+  z-index: 1085;
+}
+
 .admin-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
