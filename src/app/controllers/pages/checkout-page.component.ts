@@ -10,7 +10,13 @@ import { CustomerService } from '../../models/customer.service';
 import { Address, DestinationsMap } from '../../models/domain.model';
 import { NotificationService } from '../../models/notification.service';
 import { formatMoney, todayIso } from '../../models/format.util';
-import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-validation.util';
+import {
+  cardCvvValidator,
+  cardExpiryValidator,
+  cardNumberValidator,
+  formatCardCvvValue,
+  formatCardNumberValue
+} from '../../models/payment-validation.util';
 
 @Component({
   selector: 'app-checkout-page',
@@ -190,7 +196,7 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                       <label class="form-label" for="card-number">Número de tarjeta</label>
                       <input id="card-number" class="form-control" [class.is-invalid]="fieldInvalid('cardNumber')"
                         type="text" inputmode="numeric" autocomplete="off" maxlength="23"
-                        placeholder="0000 0000 0000 0000" formControlName="cardNumber">
+                        placeholder="0000 0000 0000 0000" formControlName="cardNumber" (input)="formatCardNumber($event)">
                       @if (fieldInvalid('cardNumber')) { <div class="invalid-feedback d-block">{{ fieldError('cardNumber') }}</div> }
                     </div>
                     <div class="col-md-6">
@@ -209,7 +215,8 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     <div class="col-md-3">
                       <label class="form-label" for="card-cvv">CVV ficticio</label>
                       <input id="card-cvv" class="form-control" [class.is-invalid]="fieldInvalid('cardCvv')"
-                        type="password" inputmode="numeric" autocomplete="off" maxlength="4" formControlName="cardCvv">
+                        type="password" inputmode="numeric" autocomplete="off" maxlength="3"
+                        formControlName="cardCvv" (input)="formatCardCvv($event)">
                       @if (fieldInvalid('cardCvv')) { <div class="invalid-feedback d-block">{{ fieldError('cardCvv') }}</div> }
                     </div>
                   </div>
@@ -240,10 +247,6 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     <span>Subtotal</span><strong>{{ money(quote().subtotal) }}</strong>
                   </div>
                   <div class="d-flex justify-content-between small mb-1">
-                    <span>IVA ({{ quote().ivaPorcentaje }} %)</span>
-                    <strong>{{ cart.shippingLoading() ? '…' : money(quote().iva) }}</strong>
-                  </div>
-                  <div class="d-flex justify-content-between small mb-2">
                     <span>Envío</span>
                     @if (cart.shippingLoading()) { <span class="text-muted">Actualizando envío…</span> }
                     @else if (cart.shippingFailed()) {
@@ -252,6 +255,10 @@ import { cardExpiryValidator, cardNumberValidator } from '../../models/payment-v
                     @else if (quote().envio === 0) { <strong>Gratis</strong> }
                     @else if (quote().envio !== null) { <strong>{{ money(quote().envio!) }}</strong> }
                     @else { <span class="text-muted">Selecciona la provincia y ciudad</span> }
+                  </div>
+                  <div class="d-flex justify-content-between small mb-2">
+                    <span>IVA ({{ quote().ivaPorcentaje }} %)</span>
+                    <strong>{{ cart.shippingLoading() ? '…' : money(quote().iva) }}</strong>
                   </div>
                   <div class="d-flex justify-content-between fs-5 border-top pt-2">
                     <strong>{{ !cart.shippingLoading() && quote().envio === null ? 'Total sin envío' : 'Total' }}</strong>
@@ -301,7 +308,7 @@ export class CheckoutPageComponent implements OnInit {
     cardNumber: ['', [Validators.required, cardNumberValidator]],
     cardHolder: ['', [Validators.required, Validators.maxLength(80), Validators.pattern(/^[\p{L} .'-]+$/u)]],
     cardExpiry: ['', [Validators.required, cardExpiryValidator]],
-    cardCvv: ['', [Validators.required, Validators.pattern(/^\d{3,4}$/)]]
+    cardCvv: ['', [Validators.required, cardCvvValidator]]
   });
 
   readonly addressForm = this.fb.nonNullable.group({
@@ -375,8 +382,29 @@ export class CheckoutPageComponent implements OnInit {
     }
     if (name === 'cardHolder') return 'Usa solo letras, espacios, punto, apóstrofe o guion.';
     if (name === 'cardExpiry') return 'Usa una fecha vigente en formato MM/AA.';
-    if (name === 'cardCvv') return 'Usa 3 o 4 dígitos ficticios.';
+    if (name === 'cardCvv') return 'Usa exactamente 3 dígitos ficticios.';
     return 'Revisa este campo.';
+  }
+
+  formatCardNumber(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digitsBeforeCaret = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length;
+    const formatted = formatCardNumberValue(input.value);
+    input.value = formatted;
+    if (this.checkoutForm.controls.cardNumber.value !== formatted) {
+      this.checkoutForm.controls.cardNumber.setValue(formatted);
+    }
+    const cursor = digitsBeforeCaret === 0 ? 0 : digitsBeforeCaret + Math.floor((digitsBeforeCaret - 1) / 4);
+    input.setSelectionRange(cursor, cursor);
+  }
+
+  formatCardCvv(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const formatted = formatCardCvvValue(input.value);
+    input.value = formatted;
+    if (this.checkoutForm.controls.cardCvv.value !== formatted) {
+      this.checkoutForm.controls.cardCvv.setValue(formatted);
+    }
   }
 
   formatCardExpiry(event: Event): void {

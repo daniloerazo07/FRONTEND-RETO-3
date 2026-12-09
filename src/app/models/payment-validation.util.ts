@@ -1,5 +1,17 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
+export function formatCardNumberValue(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 19);
+  return digits.match(/.{1,4}/g)?.join(' ') ?? '';
+}
+
+export function formatCardCvvValue(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 3);
+}
+
+export const cardCvvValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+  /^\d{3}$/.test(String(control.value ?? '')) ? null : { cardCvv: true };
+
 export const cardNumberValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const digits = String(control.value ?? '').replace(/\s+/g, '');
   if (!/^\d{13,19}$/.test(digits)) return { cardNumber: true };

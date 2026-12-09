@@ -1,7 +1,21 @@
 import { FormControl } from '@angular/forms';
-import { cardExpiryValidator, cardNumberValidator } from './payment-validation.util';
+import {
+  cardCvvValidator,
+  cardExpiryValidator,
+  cardNumberValidator,
+  formatCardCvvValue,
+  formatCardNumberValue
+} from './payment-validation.util';
 
 describe('validadores del pago de demostración', () => {
+  it('formatea la tarjeta en grupos de cuatro y limita el CVV a tres dígitos', () => {
+    expect(formatCardNumberValue('0123456789012345')).toBe('0123 4567 8901 2345');
+    expect(formatCardNumberValue('1234 5678 9012 3456 7890')).toBe('1234 5678 9012 3456 789');
+    expect(formatCardCvvValue('a1 2b34')).toBe('123');
+    expect(cardCvvValidator(new FormControl('123'))).toBeNull();
+    expect(cardCvvValidator(new FormControl('1234'))).toEqual({ cardCvv: true });
+  });
+
   it('acepta números ficticios, incluidos ceros, y rechaza secuencias consecutivas', () => {
     expect(cardNumberValidator(new FormControl('4242 4242 4242 4242'))).toBeNull();
     expect(cardNumberValidator(new FormControl('0000 0000 0000 0000'))).toBeNull();
