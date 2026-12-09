@@ -195,7 +195,7 @@ import {
                     <div class="col-12">
                       <label class="form-label" for="card-number">Número de tarjeta</label>
                       <input id="card-number" class="form-control" [class.is-invalid]="fieldInvalid('cardNumber')"
-                        type="text" inputmode="numeric" autocomplete="off" maxlength="23"
+                        type="text" inputmode="numeric" autocomplete="off" maxlength="19"
                         placeholder="0000 0000 0000 0000" formControlName="cardNumber" (input)="formatCardNumber($event)">
                       @if (fieldInvalid('cardNumber')) { <div class="invalid-feedback d-block">{{ fieldError('cardNumber') }}</div> }
                     </div>
@@ -296,6 +296,8 @@ export class CheckoutPageComponent implements OnInit {
 
   dedications: Record<string, string> = {};
   private idempotencyKey = '';
+  private lastValidCardNumber = '';
+  private lastValidCardCvv = '';
   money = formatMoney;
 
   readonly checkoutForm = this.fb.nonNullable.group({
@@ -367,7 +369,7 @@ export class CheckoutPageComponent implements OnInit {
       const messages: Record<string, string> = {
         fechaProgramada: 'Selecciona la fecha de entrega.', franja: 'Selecciona un horario.',
         direccionId: 'Selecciona una dirección guardada.', nombreDestinatario: 'Ingresa el nombre del destinatario.',
-        telefonoDestinatario: 'Ingresa el teléfono del destinatario.', cardNumber: 'Ingresa un número ficticio de 13 a 19 dígitos.',
+        telefonoDestinatario: 'Ingresa el teléfono del destinatario.', cardNumber: 'Ingresa un número ficticio de 13 a 16 dígitos.',
         cardHolder: 'Ingresa el nombre del titular.', cardExpiry: 'Ingresa la expiración en formato MM/AA.',
         cardCvv: 'Ingresa el CVV ficticio.'
       };
@@ -378,7 +380,7 @@ export class CheckoutPageComponent implements OnInit {
     if (name === 'cardNumber') {
       return control.hasError('cardSequence')
         ? 'No uses números consecutivos; puedes usar datos de demostración como 0000 0000 0000 0000.'
-        : 'Usa entre 13 y 19 dígitos para la tarjeta ficticia.';
+        : 'Usa entre 13 y 16 dígitos para la tarjeta ficticia.';
     }
     if (name === 'cardHolder') return 'Usa solo letras, espacios, punto, apóstrofe o guion.';
     if (name === 'cardExpiry') return 'Usa una fecha vigente en formato MM/AA.';
@@ -390,10 +392,17 @@ export class CheckoutPageComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const digitsBeforeCaret = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length;
     const formatted = formatCardNumberValue(input.value);
+    if (formatted === null) {
+      input.value = this.lastValidCardNumber;
+      this.checkoutForm.controls.cardNumber.setValue(this.lastValidCardNumber);
+      input.setSelectionRange(input.value.length, input.value.length);
+      return;
+    }
     input.value = formatted;
     if (this.checkoutForm.controls.cardNumber.value !== formatted) {
       this.checkoutForm.controls.cardNumber.setValue(formatted);
     }
+    this.lastValidCardNumber = formatted;
     const cursor = digitsBeforeCaret === 0 ? 0 : digitsBeforeCaret + Math.floor((digitsBeforeCaret - 1) / 4);
     input.setSelectionRange(cursor, cursor);
   }
@@ -401,10 +410,17 @@ export class CheckoutPageComponent implements OnInit {
   formatCardCvv(event: Event): void {
     const input = event.target as HTMLInputElement;
     const formatted = formatCardCvvValue(input.value);
+    if (formatted === null) {
+      input.value = this.lastValidCardCvv;
+      this.checkoutForm.controls.cardCvv.setValue(this.lastValidCardCvv);
+      input.setSelectionRange(input.value.length, input.value.length);
+      return;
+    }
     input.value = formatted;
     if (this.checkoutForm.controls.cardCvv.value !== formatted) {
       this.checkoutForm.controls.cardCvv.setValue(formatted);
     }
+    this.lastValidCardCvv = formatted;
   }
 
   formatCardExpiry(event: Event): void {
@@ -493,6 +509,8 @@ export class CheckoutPageComponent implements OnInit {
       this.confirmedOrderId.set(order.id);
       this.notifications.saved('Pedido registrado correctamente.');
       this.checkoutForm.patchValue({ cardNumber: '', cardHolder: '', cardExpiry: '', cardCvv: '' });
+      this.lastValidCardNumber = '';
+      this.lastValidCardCvv = '';
       this.idempotencyKey = '';
       this.dedications = {};
       this.cart.reset();

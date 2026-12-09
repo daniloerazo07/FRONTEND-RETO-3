@@ -1,12 +1,14 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
-export function formatCardNumberValue(value: string): string {
-  const digits = value.replace(/\D/g, '').slice(0, 19);
+export function formatCardNumberValue(value: string): string | null {
+  if (!/^[\d\s]*$/.test(value)) return null;
+  const digits = value.replace(/\s/g, '').slice(0, 16);
   return digits.match(/.{1,4}/g)?.join(' ') ?? '';
 }
 
-export function formatCardCvvValue(value: string): string {
-  return value.replace(/\D/g, '').slice(0, 3);
+export function formatCardCvvValue(value: string): string | null {
+  if (!/^\d*$/.test(value)) return null;
+  return value.slice(0, 3);
 }
 
 export const cardCvvValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
@@ -14,7 +16,7 @@ export const cardCvvValidator: ValidatorFn = (control: AbstractControl): Validat
 
 export const cardNumberValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const digits = String(control.value ?? '').replace(/\s+/g, '');
-  if (!/^\d{13,19}$/.test(digits)) return { cardNumber: true };
+  if (!/^\d{13,16}$/.test(digits)) return { cardNumber: true };
 
   let ascending = 1;
   let descending = 1;
