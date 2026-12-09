@@ -28,6 +28,10 @@ h1, h2, h3, .font-display {
   font-family: Georgia, 'Times New Roman', serif;
 }
 
+app-admin-page :is(h1, h2, h3) {
+  font-family: inherit;
+}
+
 :focus-visible {
   outline: 3px solid var(--violetta-700);
   outline-offset: 3px;

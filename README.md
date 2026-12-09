@@ -12,7 +12,9 @@ Aplicación web SPA desarrollada con **Angular 19**, **Bootstrap 5** y **TypeScr
 
 ## Seguridad implementada (OWASP Top 10)
 
-1. **A01 – Broken Access Control:** Rutas privadas protegidas con `authGuard` y `roleGuard(['CLI'])` / `roleGuard(['EMP', 'ADM'])` más validación estricta en el backend por JWT y roles.
+Los identificadores de esta sección corresponden a OWASP Top 10:2021.
+
+1. **A01 – Broken Access Control:** Un cliente podría intentar leer pedidos ajenos o acceder a funciones administrativas. Angular protege sus rutas mediante `authGuard` y `roleGuard`. La API aplica JWT, roles y propiedad del recurso.
 2. **A02 – Cryptographic Failures:** JWT firmado y validado en el backend, emitido únicamente en cookie `HttpOnly`, `Secure` y `SameSite=None` en producción; Angular envía credenciales y recupera la sesión con `/auth/me`, sin guardar tokens en almacenamiento web.
 3. **A03 – Injection / XSS:** Sanitización automática de Angular en plantillas, prohibición de HTML sin escapar, validación de URLs de imagen (`safeImageUrl`) y validadores estrictos en `ReactiveForms` alineados con `express-validator` en la API.
 
@@ -24,7 +26,15 @@ Aplicación web SPA desarrollada con **Angular 19**, **Bootstrap 5** y **TypeScr
 | `/login` | Público | Inicio de sesión y registro de cliente con validación reactiva y JWT. |
 | `/checkout` | `CLI` | Finalización de pedido, libreta de direcciones, dedicatorias, `Idempotency-Key` y pago simulado. |
 | `/mi-cuenta` | `CLI` | CRUD completo de direcciones e historial paginado de pedidos (confirmación de entrega, cancelación y factura). |
-| `/admin` | `EMP` / `ADM` | Lazy-loaded. Resumen, arreglos y recetas, pedidos y producción, inventario/Kardex/lotes, proveedores, compras, entregas, facturas, usuarios/roles, ciudades y consulta MER de las 22 tablas. |
+| `/admin` | `EMP` / `ADM` | Carga diferida. Resumen, arreglos y recetas, pedidos y producción, inventario/Kardex/lotes, proveedores, compras, entregas y comprobantes. La configuración comercial, usuarios y zonas de entrega son para `ADM`. |
+
+## Guía de uso
+
+- **Cliente**. Crea una cuenta, agrega un arreglo desde la colección y revisa el carrito. En **Finalizar pedido**, selecciona o registra una dirección y confirma el pago simulado. Consulta el avance y confirma la entrega desde **Mi cuenta**.
+- **Personal**. En **Administración → Operación → Pedidos**, abre el detalle y avanza el estado de un pedido. Usa **Anterior** y **Siguiente** para recorrer el listado. En **Catálogo e inventario → Inventario** puedes filtrar los saldos y consultar lotes, ajustes y movimientos.
+- **Administrador**. En **Arreglos**, crea un registro con nombre y receta, encuéntralo en el listado, edita sus datos y usa **Desactivar** para retirarlo del catálogo. La baja lógica conserva los registros históricos. **Configuración** agrupa los ajustes comerciales, los usuarios y las zonas de entrega.
+
+El menú lateral de escritorio se convierte en un selector de módulo en pantallas estrechas. Cada módulo admite un acceso directo, por ejemplo `/admin?modulo=inventario`, sujeto a los permisos de la cuenta. Angular gestiona la navegación y el estado. Bootstrap y el SCSS del componente definen la presentación.
 
 ## Scripts y ejecución local
 
@@ -49,3 +59,5 @@ npm run build    # Compilación optimizada de producción en dist/violetta-front
 ## Despliegue en GitHub Pages
 
 El workflow `.github/workflows/deploy-pages.yml` compila Angular con la ruta base `/FRONTEND-RETO-3/` y publica `dist/violetta-frontend/browser` al hacer `push` a `main`. La URL del sitio es `https://daniloerazo07.github.io/FRONTEND-RETO-3/`. El backend continúa en Render; configura `CORS_ORIGINS` con `https://daniloerazo07.github.io` y conserva el origen de Render mientras siga activo como respaldo. El workflow incluye un `404.html` para las rutas de Angular.
+
+El frontend también tiene un servicio estático en [Render](https://violetta-rda3-web.onrender.com/) con su configuración en `render.yaml`.

@@ -17,27 +17,27 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="inventory-nav" role="tablist" aria-label="Secciones de inventario">
-      <div class="d-flex flex-nowrap gap-2 overflow-auto">
-        <button type="button" role="tab" class="btn btn-sm" [class.btn-violetta]="activeSection === 'saldos'"
-          [class.btn-outline-secondary]="activeSection !== 'saldos'" [attr.aria-selected]="activeSection === 'saldos'"
+    <nav class="inventory-nav" aria-label="Secciones de inventario">
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm" [class.btn-violetta]="activeSection === 'saldos'"
+          [class.btn-outline-secondary]="activeSection !== 'saldos'" [attr.aria-pressed]="activeSection === 'saldos'"
           (click)="activeSection = 'saldos'">Saldos</button>
         @if (isAdmin) {
-          <button type="button" role="tab" class="btn btn-sm" [class.btn-violetta]="activeSection === 'nuevo'"
-            [class.btn-outline-secondary]="activeSection !== 'nuevo'" [attr.aria-selected]="activeSection === 'nuevo'"
+          <button type="button" class="btn btn-sm" [class.btn-violetta]="activeSection === 'nuevo'"
+            [class.btn-outline-secondary]="activeSection !== 'nuevo'" [attr.aria-pressed]="activeSection === 'nuevo'"
             (click)="activeSection = 'nuevo'">Nuevo componente</button>
         }
-        <button type="button" role="tab" class="btn btn-sm" [class.btn-violetta]="activeSection === 'ajustes'"
-          [class.btn-outline-secondary]="activeSection !== 'ajustes'" [attr.aria-selected]="activeSection === 'ajustes'"
+        <button type="button" class="btn btn-sm" [class.btn-violetta]="activeSection === 'ajustes'"
+          [class.btn-outline-secondary]="activeSection !== 'ajustes'" [attr.aria-pressed]="activeSection === 'ajustes'"
           (click)="activeSection = 'ajustes'">Ajustes</button>
-        <button type="button" role="tab" class="btn btn-sm" [class.btn-violetta]="activeSection === 'lotes'"
-          [class.btn-outline-secondary]="activeSection !== 'lotes'" [attr.aria-selected]="activeSection === 'lotes'"
+        <button type="button" class="btn btn-sm" [class.btn-violetta]="activeSection === 'lotes'"
+          [class.btn-outline-secondary]="activeSection !== 'lotes'" [attr.aria-pressed]="activeSection === 'lotes'"
           (click)="activeSection = 'lotes'">Lotes y caducidad</button>
-        <button type="button" role="tab" class="btn btn-sm" [class.btn-violetta]="activeSection === 'kardex'"
-          [class.btn-outline-secondary]="activeSection !== 'kardex'" [attr.aria-selected]="activeSection === 'kardex'"
+        <button type="button" class="btn btn-sm" [class.btn-violetta]="activeSection === 'kardex'"
+          [class.btn-outline-secondary]="activeSection !== 'kardex'" [attr.aria-pressed]="activeSection === 'kardex'"
           (click)="activeSection = 'kardex'">Movimientos (Kardex)</button>
-        <button type="button" role="tab" class="btn btn-sm" [class.btn-violetta]="activeSection === 'reservas'"
-          [class.btn-outline-secondary]="activeSection !== 'reservas'" [attr.aria-selected]="activeSection === 'reservas'"
+        <button type="button" class="btn btn-sm" [class.btn-violetta]="activeSection === 'reservas'"
+          [class.btn-outline-secondary]="activeSection !== 'reservas'" [attr.aria-pressed]="activeSection === 'reservas'"
           (click)="activeSection = 'reservas'">Reservas</button>
       </div>
     </nav>
@@ -97,16 +97,12 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
     }
 
     @if (activeSection === 'saldos') {
-      <h3 class="h5 mb-3">Saldos de inventario</h3>
-      <details class="record-query mb-3">
-        <summary>Consultar registros de saldo</summary>
-        <details class="record-query__filter">
-          <summary>Filtrar registros</summary>
-          <div class="record-query__content">
+      <h2 id="inventory-balance-title" class="h5 mb-3">Saldos de inventario</h2>
+      <form class="record-query mb-3" aria-label="Filtrar saldos" (ngSubmit)="applyComponentFilter()">
             <div class="row g-3">
               <div class="col-md-6 col-lg-3">
                 <label class="form-label small" for="component-filter-id">Componente</label>
-                <select id="component-filter-id" class="form-select" [(ngModel)]="componentFilterDraft.componenteId">
+                <select id="component-filter-id" name="componente" class="form-select" [(ngModel)]="componentFilterDraft.componenteId">
                   <option value="">Todos los componentes</option>
                   @for (component of components; track component.id) {
                     <option [value]="component.id">{{ component.id }} · {{ component.nombre }}</option>
@@ -115,7 +111,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
               </div>
               <div class="col-md-6 col-lg-3">
                 <label class="form-label small" for="component-filter-unit">Unidad de medida</label>
-                <select id="component-filter-unit" class="form-select" [(ngModel)]="componentFilterDraft.unidad">
+                <select id="component-filter-unit" name="unidad" class="form-select" [(ngModel)]="componentFilterDraft.unidad">
                   <option value="">Todas las unidades</option>
                   @for (unit of config?.unidades ?? []; track unit) {
                     <option [value]="unit">{{ unitLabel(unit) }}</option>
@@ -124,7 +120,7 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
               </div>
               <div class="col-md-6 col-lg-3">
                 <label class="form-label small" for="component-filter-type">Tipo de componente</label>
-                <select id="component-filter-type" class="form-select" [(ngModel)]="componentFilterDraft.tipo">
+                <select id="component-filter-type" name="tipo" class="form-select" [(ngModel)]="componentFilterDraft.tipo">
                   <option value="">Todos los tipos</option>
                   @for (type of config?.tiposComponente ?? []; track type) {
                     <option [value]="type">{{ typeLabel(type) }}</option>
@@ -133,36 +129,34 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
               </div>
               <div class="col-md-6 col-lg-3">
                 <label class="form-label small" for="component-filter-state">Estado</label>
-                <select id="component-filter-state" class="form-select" [(ngModel)]="componentFilterDraft.estado">
+                <select id="component-filter-state" name="estado" class="form-select" [(ngModel)]="componentFilterDraft.estado">
                   <option value="">Todos los estados</option>
                   <option value="A">Activo</option>
                   <option value="I">Inactivo</option>
                 </select>
               </div>
               <div class="col-12 d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-violetta" (click)="applyComponentFilter()">Buscar registros</button>
+                <button type="submit" class="btn btn-violetta">Aplicar filtros</button>
                 <button type="button" class="btn btn-outline-secondary" (click)="clearComponentFilter()">Limpiar filtros</button>
               </div>
             </div>
             <p class="record-query__result" aria-live="polite">{{ resultSummary(filteredComponents().length) }}</p>
-          </div>
-        </details>
-      </details>
-      <div class="table-responsive mb-4">
-      <table class="table table-sm table-striped table-bordered bg-white">
+      </form>
+      <div class="table-responsive inventory-balances mb-4" role="region" aria-labelledby="inventory-balance-title" tabindex="0">
+      <table class="table align-middle mb-0">
         <thead class="table-light">
-          <tr><th>Componente</th><th>Unidad</th><th>Físico</th><th>Utilizable</th><th>Reservado</th><th>Disponible</th><th>Mínimo</th></tr>
+          <tr><th scope="col">Componente</th><th scope="col">Unidad</th><th scope="col" class="text-end">Físico</th><th scope="col" class="text-end">Utilizable</th><th scope="col" class="text-end">Reservado</th><th scope="col" class="text-end">Disponible</th><th scope="col" class="text-end">Mínimo</th></tr>
         </thead>
         <tbody>
           @for (c of filteredComponents(); track c.id) {
             <tr>
               <td>{{ c.nombre }} <span class="text-muted small">({{ c.id }})</span></td>
               <td>{{ c.unidad }}</td>
-              <td>{{ c.stock.fisico }}</td>
-              <td>{{ c.stock.utilizable }}</td>
-              <td>{{ c.stock.reservado }}</td>
-              <td class="fw-bold">{{ c.stock.disponible }}</td>
-              <td>{{ c.stockMinimo }}</td>
+              <td class="text-end">{{ c.stock.fisico }}</td>
+              <td class="text-end">{{ c.stock.utilizable }}</td>
+              <td class="text-end">{{ c.stock.reservado }}</td>
+              <td class="text-end fw-bold text-violetta">{{ c.stock.disponible }}</td>
+              <td class="text-end">{{ c.stockMinimo }}</td>
             </tr>
           }
           @if (!filteredComponents().length) {
@@ -483,14 +477,23 @@ import { formatCalendarDate, formatDateTime } from '../../models/format.util';
   `,
   styles: [`
     .inventory-nav {
-      position: sticky;
-      top: 4.5rem;
-      z-index: 1010;
       background: #fff;
-      padding: .5rem;
+      padding: .625rem;
       margin-bottom: 1rem;
       border: 1px solid #dee2e6;
       border-radius: .5rem;
+    }
+
+    .inventory-balances {
+      border: 1px solid var(--bs-border-color);
+      border-radius: .5rem;
+      background: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inventory-balances th,
+    .inventory-balances td {
+      padding: .65rem .75rem;
     }
   `]
 })

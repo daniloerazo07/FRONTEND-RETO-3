@@ -1,0 +1,248 @@
+<div class="container admin-layout">
+  <aside class="admin-sidebar">
+    <div class="admin-identity">
+      <span class="fw-bold">Administración</span>
+      <span class="small text-muted">{{ auth.isAdmin() ? 'Administrador' : 'Empleado' }}</span>
+    </div>
+    <nav class="admin-menu" aria-label="Módulos administrativos">
+      <a class="admin-link" [routerLink]="[]"
+        [attr.aria-current]="activeTab() === overview.key ? 'page' : null">{{ overview.label }}</a>
+      @for (group of navigation(); track group.label) {
+        <div class="admin-menu-group" role="group" [attr.aria-label]="group.label">
+          <span class="admin-group-label" aria-hidden="true">{{ group.label }}</span>
+          @for (item of group.items; track item.key) {
+            <a class="admin-link" [routerLink]="[]" [queryParams]="{ modulo: item.key }"
+              [attr.aria-current]="activeTab() === item.key ? 'page' : null">{{ item.label }}</a>
+          }
+        </div>
+      }
+    </nav>
+    <div class="admin-mobile-menu">
+      <label for="admin-module" class="form-label">Módulo</label>
+      <select id="admin-module" class="form-select" [ngModel]="activeTab()"
+        (ngModelChange)="goToModule($event)">
+        <option [value]="overview.key">{{ overview.label }}</option>
+        @for (group of navigation(); track group.label) {
+          <optgroup [label]="group.label">
+            @for (item of group.items; track item.key) {
+              <option [value]="item.key">{{ item.label }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+    </div>
+  </aside>
+
+  <section class="admin-main" aria-labelledby="admin-module-title">
+    <header class="admin-heading">
+      <h1 id="admin-module-title">{{ activeModuleLabel() }}</h1>
+      @if (auth.user(); as user) {
+        <p class="small text-muted mb-0">{{ user.nombre }} {{ user.apellido }}</p>
+      }
+    </header>
+
+    @if (optionsError()) {
+      <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
+        <span>{{ optionsError() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadOptions()">Reintentar</button>
+      </div>
+    }
+
+    @if (feedback()) {
+      <div class="alert py-2 small" [class.alert-danger]="feedbackError()" [class.alert-success]="!feedbackError()" role="status">
+        {{ feedback() }}
+      </div>
+    }
+
+    @if (moduleError()) {
+      <div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
+        <span>{{ moduleError() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadCurrentModule()">Reintentar</button>
+      </div>
+    }
+
+    @if (loading() && !moduleReady()) {
+      <div class="text-center py-5" role="status">
+        <div class="spinner-border text-primary" aria-hidden="true"></div>
+        <p class="small text-muted mt-2">Cargando módulo…</p>
+      </div>
+    }
+
+    @if (moduleReady()) {
+      @switch (activeTab()) {
+        @case ('resumen') {
+          @if (summary(); as s) {
+            <div class="admin-summary">
+              <a class="admin-metric" [routerLink]="[]" [queryParams]="{ modulo: 'productos' }">
+                <span>Arreglos</span><strong>{{ s.productos }}</strong>
+              </a>
+              <a class="admin-metric" [routerLink]="[]" [queryParams]="{ modulo: 'inventario' }">
+                <span>Componentes</span><strong>{{ s.componentes }}</strong>
+              </a>
+              <a class="admin-metric" [routerLink]="[]" [queryParams]="{ modulo: 'pedidos' }">
+                <span>Pedidos</span><strong>{{ s.pedidos }}</strong>
+              </a>
+              <a class="admin-metric" [routerLink]="[]" [queryParams]="{ modulo: 'facturas' }">
+                <span>Comprobantes emitidos</span><strong>{{ s.facturas }}</strong>
+              </a>
+              <div class="admin-metric admin-metric-total">
+                <span>Ventas facturadas</span><strong>{{ money(s.ventasFacturadas) }}</strong>
+              </div>
+            </div>
+          }
+        }
+
+        @case ('productos') {
+          <app-admin-products-view
+            [products]="products()"
+            [components]="components()"
+            [config]="config()"
+            [isAdmin]="auth.isAdmin()"
+            [busy]="busy()"
+            (createProduct)="onCreateProduct($event)"
+            (createOccasion)="onCreateOccasion($event)"
+            (updateProduct)="onUpdateProduct($event)"
+            (updateRecipe)="onUpdateRecipe($event)"
+            (deactivateProduct)="onDeactivateProduct($event)"
+          />
+        }
+
+        @case ('pedidos') {
+          @for (order of orders(); track order.id) {
+            <app-order-card-view
+              [order]="order"
+              [operator]="true"
+              [busy]="busy()"
+              [invoice]="orderInvoices()[order.id] ?? null"
+              [production]="orderProduction()[order.id] ?? null"
+              (advanceState)="onAdvanceOrder($event)"
+              (cancelOrder)="onCancelOrder($event.orderId)"
+              (loadInvoice)="onLoadInvoice($event)"
+              (loadProduction)="onLoadProduction($event)"
+              (emitInvoice)="onEmitInvoice($event)"
+            />
+          } @empty {
+            <p class="alert alert-light border" role="status">No hay pedidos para mostrar.</p>
+          }
+          @if (orderPages() > 1) {
+            <nav class="d-flex flex-wrap gap-2 align-items-center justify-content-between" aria-label="Páginas de pedidos">
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1 || loading() || busy()"
+                (click)="changeOrderPage(page() - 1)">Anterior</button>
+              <span class="small text-muted" aria-live="polite">Página {{ page() }} de {{ orderPages() }}</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() >= orderPages() || loading() || busy()"
+                (click)="changeOrderPage(page() + 1)">Siguiente</button>
+            </nav>
+          }
+        }
+
+        @case ('inventario') {
+          <app-admin-inventory-view
+            [components]="components()"
+            [lots]="lots()"
+            [purchases]="purchases()"
+            [movements]="movements()"
+            [reservations]="reservations()"
+            [alerts]="alerts()"
+            [config]="config()"
+            [isAdmin]="auth.isAdmin()"
+            [busy]="busy()"
+            (processExpirations)="onProcessExpirations()"
+            (submitAdjustment)="onAdjustInventory($event)"
+            (noteLot)="onNoteLot($event)"
+            (noteMovement)="onNoteMovement($event)"
+            (createComponent)="onCreateComponent($event)"
+          />
+        }
+
+        @case ('proveedores') {
+          <app-admin-operations-view
+            section="proveedores"
+            [vendors]="vendors()"
+            [components]="components()"
+            [isAdmin]="auth.isAdmin()"
+            [busy]="busy()"
+            (createVendor)="onCreateVendor($event)"
+            (saveVendorComponents)="onSaveVendorComponents($event)"
+            (deactivateVendor)="onDeactivateVendor($event)"
+          />
+        }
+
+        @case ('compras') {
+          <app-admin-operations-view
+            section="compras"
+            [vendors]="vendors()"
+            [components]="components()"
+            [purchases]="purchases()"
+            [busy]="busy()"
+            (createPurchase)="onCreatePurchase($event)"
+            (revisePurchase)="onRevisePurchase($event)"
+          />
+        }
+
+        @case ('entregas') {
+          <app-admin-operations-view section="entregas" [deliveries]="deliveries()" />
+        }
+
+        @case ('facturas') {
+          <app-admin-operations-view
+            section="facturas"
+            [invoices]="invoices()"
+            [busy]="busy()"
+            (annulInvoice)="onAnnulInvoice($event)"
+          />
+        }
+
+        @case ('configuracion') {
+          <div class="card shadow-sm">
+            <div class="card-header bg-white"><strong>Configuración comercial</strong></div>
+            <div class="card-body">
+              <p class="small text-muted">Estos valores se guardan en la base de datos. El IVA se usa en los comprobantes nuevos; el envío se aplica a los carritos y pedidos nuevos.</p>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="business-vat">IVA (%)</label>
+                  <input id="business-vat" type="number" min="0" max="100" step="0.01"
+                    class="form-control" [(ngModel)]="businessSettingsDraft.ivaPorcentaje">
+                  <div class="form-text">Porcentaje entre 0 y 100, con hasta dos decimales.</div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="business-delivery">Tarifa de envío (USD)</label>
+                  <input id="business-delivery" type="number" min="0" max="99999" step="0.01"
+                    class="form-control" [(ngModel)]="businessSettingsDraft.deliveryFee">
+                  <div class="form-text">Importe aplicado al confirmar nuevos pedidos con envío.</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-violetta mt-3"
+                [disabled]="busy() || !businessSettingsValid()"
+                (click)="onSaveBusinessSettings()">
+                Guardar configuración
+              </button>
+            </div>
+          </div>
+        }
+
+        @case ('usuarios') {
+          <app-admin-users-tables-view
+            section="usuarios"
+            [users]="users()"
+            [rolesCatalog]="rolesCatalog()"
+            [config]="config()"
+            [busy]="busy()"
+            (createUser)="onCreateUser($event)"
+            (updateUserRoles)="onUpdateUserRoles($event)"
+            (updateUserState)="onUpdateUserState($event)"
+          />
+        }
+
+        @case ('ciudades') {
+          <app-admin-users-tables-view
+            section="ciudades"
+            [destinations]="destinations()"
+            [busy]="busy()"
+            (createCity)="onCreateCity($event)"
+            (createProvince)="onCreateProvince($event)"
+          />
+        }
+      }
+    }
+  </section>
+</div>

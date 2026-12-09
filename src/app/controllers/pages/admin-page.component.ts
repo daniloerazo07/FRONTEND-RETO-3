@@ -1,5 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AdminService } from '../../models/admin.service';
 import { AuthService } from '../../models/auth.service';
 import { CatalogService } from '../../models/catalog.service';
@@ -31,240 +33,69 @@ import { AdminProductsViewComponent } from '../../views/admin/admin-products-vie
 import { AdminUsersTablesViewComponent } from '../../views/admin/admin-users-tables-view.component';
 import { OrderCardViewComponent } from '../../views/order-card/order-card-view.component';
 
-interface TabItem {
-  key: string;
-  label: string;
-}
-
-const STAFF_TABS: TabItem[] = [
-  { key: 'resumen', label: 'Resumen' },
-  { key: 'productos', label: 'Arreglos' },
-  { key: 'pedidos', label: 'Pedidos' },
-  { key: 'inventario', label: 'Inventario' },
-  { key: 'proveedores', label: 'Proveedores' },
-  { key: 'compras', label: 'Compras' },
-  { key: 'entregas', label: 'Entregas' },
-  { key: 'facturas', label: 'Comprobantes' }
-];
+const OVERVIEW = { key: 'resumen', label: 'Resumen' } as const;
+const MODULE_GROUPS = [
+  { label: 'Operación', items: [
+    { key: 'pedidos', label: 'Pedidos' },
+    { key: 'entregas', label: 'Entregas' },
+    { key: 'facturas', label: 'Comprobantes' }
+  ] },
+  { label: 'Catálogo e inventario', items: [
+    { key: 'productos', label: 'Arreglos' },
+    { key: 'inventario', label: 'Inventario' },
+    { key: 'proveedores', label: 'Proveedores' },
+    { key: 'compras', label: 'Compras' }
+  ] },
+  { label: 'Configuración', adminOnly: true, items: [
+    { key: 'configuracion', label: 'Configuración comercial' },
+    { key: 'usuarios', label: 'Usuarios y roles' },
+    { key: 'ciudades', label: 'Zonas de entrega' }
+  ] }
+] as const;
+type AdminModule = typeof OVERVIEW.key | typeof MODULE_GROUPS[number]['items'][number]['key'];
 
 @Component({
   selector: 'app-admin-page',
   standalone: true,
   imports: [
     FormsModule,
+    RouterLink,
     OrderCardViewComponent,
     AdminProductsViewComponent,
     AdminInventoryViewComponent,
     AdminOperationsViewComponent,
     AdminUsersTablesViewComponent
   ],
-  template: `
-    <div class="container py-5">
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-        <div>
-          <p class="eyebrow mb-1">Panel operativo y administrativo</p>
-          <h1 class="h2 mb-0">Administración</h1>
-          @if (auth.user(); as user) {
-            <p class="small text-muted mb-0">
-              {{ user.nombre }} {{ user.apellido }} · {{ auth.isAdmin() ? 'Administrador' : 'Empleado' }}
-            </p>
-          }
-        </div>
-      </div>
-
-      <div class="d-flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Módulos administrativos">
-        @for (tab of tabs(); track tab.key) {
-          <button
-            type="button"
-            class="btn btn-sm"
-            [class.btn-violetta]="activeTab() === tab.key"
-            [class.btn-outline-secondary]="activeTab() !== tab.key"
-            (click)="selectTab(tab.key, 1)"
-          >
-            {{ tab.label }}
-          </button>
-        }
-      </div>
-
-      @if (feedback()) {
-        <div class="alert py-2 small" [class.alert-danger]="feedbackError()" [class.alert-success]="!feedbackError()" role="status">
-          {{ feedback() }}
-        </div>
-      }
-
-      @if (loading()) {
-        <div class="text-center py-5">
-          <div class="spinner-border text-primary" aria-hidden="true"></div>
-          <p class="small text-muted mt-2">Cargando módulo…</p>
-        </div>
-      } @else {
-        @switch (activeWorkflow()) {
-          @case ('resumen') {
-            @if (summary(); as s) {
-              <div class="row g-3">
-                <div class="col-md-4 col-lg-2"><div class="card p-3 shadow-sm"><small class="text-muted">Arreglos</small><strong class="fs-4">{{ s.productos }}</strong></div></div>
-                <div class="col-md-4 col-lg-2"><div class="card p-3 shadow-sm"><small class="text-muted">Componentes</small><strong class="fs-4">{{ s.componentes }}</strong></div></div>
-                <div class="col-md-4 col-lg-2"><div class="card p-3 shadow-sm"><small class="text-muted">Pedidos</small><strong class="fs-4">{{ s.pedidos }}</strong></div></div>
-                <div class="col-md-6 col-lg-3"><div class="card p-3 shadow-sm"><small class="text-muted">Comprobantes emitidos</small><strong class="fs-4">{{ s.facturas }}</strong></div></div>
-                <div class="col-md-6 col-lg-3"><div class="card p-3 shadow-sm"><small class="text-muted">Ventas facturadas</small><strong class="fs-4 text-violetta">{{ money(s.ventasFacturadas) }}</strong></div></div>
-              </div>
-            }
-          }
-
-          @case ('productos') {
-            <app-admin-products-view
-              [products]="products()"
-              [components]="components()"
-              [config]="config()"
-              [isAdmin]="auth.isAdmin()"
-              [busy]="busy()"
-              (createProduct)="onCreateProduct($event)"
-              (createOccasion)="onCreateOccasion($event)"
-              (updateProduct)="onUpdateProduct($event)"
-              (updateRecipe)="onUpdateRecipe($event)"
-              (deactivateProduct)="onDeactivateProduct($event)"
-            />
-          }
-
-          @case ('pedidos') {
-            @for (order of orders(); track order.id) {
-              <app-order-card-view
-                [order]="order"
-                [operator]="true"
-                [busy]="busy()"
-                [invoice]="orderInvoices()[order.id] ?? null"
-                [production]="orderProduction()[order.id] ?? null"
-                (advanceState)="onAdvanceOrder($event)"
-                (cancelOrder)="onCancelOrder($event.orderId)"
-                (loadInvoice)="onLoadInvoice($event)"
-                (loadProduction)="onLoadProduction($event)"
-                (emitInvoice)="onEmitInvoice($event)"
-              />
-            }
-          }
-
-          @case ('inventario') {
-            <app-admin-inventory-view
-              [components]="components()"
-              [lots]="lots()"
-              [purchases]="purchases()"
-              [movements]="movements()"
-              [reservations]="reservations()"
-              [alerts]="alerts()"
-              [config]="config()"
-              [isAdmin]="auth.isAdmin()"
-              [busy]="busy()"
-              (processExpirations)="onProcessExpirations()"
-              (submitAdjustment)="onAdjustInventory($event)"
-              (noteLot)="onNoteLot($event)"
-              (noteMovement)="onNoteMovement($event)"
-              (createComponent)="onCreateComponent($event)"
-            />
-          }
-
-          @case ('proveedores') {
-            <app-admin-operations-view
-              section="proveedores"
-              [vendors]="vendors()"
-              [components]="components()"
-              [isAdmin]="auth.isAdmin()"
-              [busy]="busy()"
-              (createVendor)="onCreateVendor($event)"
-              (saveVendorComponents)="onSaveVendorComponents($event)"
-              (deactivateVendor)="onDeactivateVendor($event)"
-            />
-          }
-
-          @case ('compras') {
-            <app-admin-operations-view
-              section="compras"
-              [vendors]="vendors()"
-              [components]="components()"
-              [purchases]="purchases()"
-              [busy]="busy()"
-              (createPurchase)="onCreatePurchase($event)"
-              (revisePurchase)="onRevisePurchase($event)"
-            />
-          }
-
-          @case ('entregas') {
-            <app-admin-operations-view section="entregas" [deliveries]="deliveries()" />
-          }
-
-          @case ('facturas') {
-            <app-admin-operations-view
-              section="facturas"
-              [invoices]="invoices()"
-              [busy]="busy()"
-              (annulInvoice)="onAnnulInvoice($event)"
-            />
-          }
-
-          @case ('configuracion') {
-            <div class="card shadow-sm">
-              <div class="card-header bg-white"><strong>Configuración comercial</strong></div>
-              <div class="card-body">
-                <p class="small text-muted">Estos valores se guardan en la base de datos. El IVA se usa en los comprobantes nuevos; el envío se aplica a los carritos y pedidos nuevos.</p>
-                <div class="row g-3">
-                  <div class="col-md-6">
-                    <label class="form-label" for="business-vat">IVA (%)</label>
-                    <input id="business-vat" type="number" min="0" max="100" step="0.01"
-                      class="form-control" [(ngModel)]="businessSettingsDraft.ivaPorcentaje">
-                    <div class="form-text">Porcentaje entre 0 y 100, con hasta dos decimales.</div>
-                  </div>
-                  <div class="col-md-6">
-                    <label class="form-label" for="business-delivery">Tarifa de envío (USD)</label>
-                    <input id="business-delivery" type="number" min="0" max="99999" step="0.01"
-                      class="form-control" [(ngModel)]="businessSettingsDraft.deliveryFee">
-                    <div class="form-text">Importe aplicado al confirmar nuevos pedidos con envío.</div>
-                  </div>
-                </div>
-                <button type="button" class="btn btn-violetta mt-3"
-                  [disabled]="busy() || !businessSettingsValid()"
-                  (click)="onSaveBusinessSettings()">
-                  Guardar configuración
-                </button>
-              </div>
-            </div>
-          }
-
-          @case ('usuarios') {
-            <app-admin-users-tables-view
-              section="usuarios"
-              [users]="users()"
-              [rolesCatalog]="rolesCatalog()"
-              [config]="config()"
-              [busy]="busy()"
-              (createUser)="onCreateUser($event)"
-              (updateUserRoles)="onUpdateUserRoles($event)"
-              (updateUserState)="onUpdateUserState($event)"
-            />
-          }
-
-          @case ('ciudades') {
-            <app-admin-users-tables-view
-              section="ciudades"
-              [destinations]="destinations()"
-              [busy]="busy()"
-              (createCity)="onCreateCity($event)"
-              (createProvince)="onCreateProvince($event)"
-            />
-          }
-        }
-
-      }
-    </div>
-  `
+  templateUrl: './admin-page.component.html',
+  styleUrl: './admin-page.component.scss'
 })
 export class AdminPageComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly admin = inject(AdminService);
   readonly customer = inject(CustomerService);
   private readonly catalog = inject(CatalogService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadVersion = 0;
 
-  readonly tabs = signal<TabItem[]>(STAFF_TABS);
-  readonly activeTab = signal('resumen');
+  readonly overview = OVERVIEW;
+  readonly navigation = computed(() =>
+    MODULE_GROUPS.filter(group => !('adminOnly' in group) || this.auth.isAdmin()));
+  readonly activeTab = signal<AdminModule>(OVERVIEW.key);
+  readonly activeModuleLabel = computed(() => {
+    const active = this.activeTab();
+    for (const group of this.navigation()) {
+      const item = group.items.find(module => module.key === active);
+      if (item) return item.label;
+    }
+    return OVERVIEW.label;
+  });
   readonly page = signal(1);
+  readonly orderPages = signal(1);
+  readonly moduleReady = signal(false);
+  readonly moduleError = signal('');
+  readonly optionsError = signal('');
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly feedback = signal('');
@@ -293,19 +124,40 @@ export class AdminPageComponent implements OnInit {
   money = formatMoney;
 
   ngOnInit(): void {
-    void this.initAdmin();
+    this.destroyRef.onDestroy(() => { this.loadVersion += 1; });
+    void this.loadOptions();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const key = this.resolveModule(params.get('modulo'));
+      if (key === this.activeTab() && (this.moduleReady() || this.loading())) return;
+      this.activeTab.set(key);
+      this.page.set(1);
+      this.moduleReady.set(false);
+      this.feedback.set('');
+      this.feedbackError.set(false);
+      void this.loadCurrentModule();
+    });
   }
 
-  activeWorkflow(): string {
-    return this.activeTab();
+  goToModule(value: string): void {
+    const key = this.resolveModule(value);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: key === OVERVIEW.key ? {} : { modulo: key }
+    });
   }
 
-  async selectTab(key: string, pageNum = 1): Promise<void> {
-    this.activeTab.set(key);
-    this.page.set(pageNum);
-    this.feedback.set('');
-    this.feedbackError.set(false);
-    await this.loadCurrentModule();
+  changeOrderPage(page: number): void {
+    if (page >= 1 && page <= this.orderPages() && !this.loading() && !this.busy()) {
+      void this.loadCurrentModule(page);
+    }
+  }
+
+  private resolveModule(value: string | null): AdminModule {
+    for (const group of this.navigation()) {
+      const item = group.items.find(module => module.key === value);
+      if (item) return item.key;
+    }
+    return OVERVIEW.key;
   }
 
   onCreateProduct = (body: Record<string, unknown>) => this.runMutation(() => this.admin.createProduct(body));
@@ -347,17 +199,22 @@ export class AdminPageComponent implements OnInit {
   }
 
   async runMutation(action: () => Promise<unknown>): Promise<void> {
+    if (this.busy()) return;
+    const workflow = this.activeTab();
     this.busy.set(true);
     this.feedback.set('');
     this.feedbackError.set(false);
     try {
       await action();
-      this.feedback.set('Cambios guardados correctamente.');
-      void this.catalog.loadCatalog();
-      await this.loadCurrentModule();
+      if (this.activeTab() === workflow) {
+        this.feedback.set('Cambios guardados correctamente.');
+        await this.loadCurrentModule();
+      }
     } catch (error) {
-      this.feedbackError.set(true);
-      this.feedback.set(error instanceof Error ? error.message : 'No se pudo completar la operación.');
+      if (this.activeTab() === workflow) {
+        this.feedbackError.set(true);
+        this.feedback.set(error instanceof Error ? error.message : 'No se pudo completar la operación.');
+      }
     } finally {
       this.busy.set(false);
     }
@@ -383,50 +240,52 @@ export class AdminPageComponent implements OnInit {
     }
   }
 
-  private async initAdmin(): Promise<void> {
-    this.loading.set(true);
+  async loadOptions(): Promise<void> {
+    this.optionsError.set('');
     try {
-      const opts = await this.catalog.loadOptions();
-      this.config.set(opts);
-      if (this.auth.isAdmin()) {
-        this.tabs.set([
-          ...STAFF_TABS,
-          { key: 'configuracion', label: 'Configuración comercial' },
-          { key: 'usuarios', label: 'Usuarios y roles' },
-          { key: 'ciudades', label: 'Zonas de entrega' }
-        ]);
-      }
-      await this.loadCurrentModule();
-    } catch (error) {
-      this.feedbackError.set(true);
-      this.feedback.set(error instanceof Error ? error.message : 'No se pudo iniciar el panel.');
-    } finally {
-      this.loading.set(false);
+      this.config.set(await this.catalog.loadOptions());
+    } catch {
+      this.optionsError.set('No se pudieron cargar las opciones de los formularios.');
     }
   }
 
-  private async loadCurrentModule(): Promise<void> {
+  async loadCurrentModule(page = this.page()): Promise<void> {
+    const version = ++this.loadVersion;
+    const isCurrent = () => version === this.loadVersion;
+    const commit = (update: () => void) => { if (isCurrent()) update(); };
     this.loading.set(true);
-    const workflow = this.activeWorkflow();
+    this.moduleError.set('');
+    const workflow = this.activeTab();
     try {
       switch (workflow) {
-        case 'resumen':
-          this.summary.set(await this.admin.getSummary());
+        case 'resumen': {
+          const summary = await this.admin.getSummary();
+          commit(() => this.summary.set(summary));
           break;
+        }
         case 'productos': {
           const [prods, comps] = await Promise.all([
             this.admin.getAdminProducts(),
             this.admin.getComponents()
           ]);
-          this.products.set(prods);
-          this.components.set(comps);
+          commit(() => {
+            this.products.set(prods);
+            this.components.set(comps);
+          });
           break;
         }
-        case 'pedidos':
-          this.orders.set((await this.admin.listOrders(this.page())).data);
+        case 'pedidos': {
+          const result = await this.admin.listOrders(page);
+          commit(() => {
+            this.orders.set(result.data);
+            this.page.set(result.page);
+            this.orderPages.set(result.totalPages || 1);
+          });
           break;
+        }
         case 'inventario': {
           await this.admin.processExpirations();
+          if (!isCurrent()) return;
           const [comps, lots, moves, resv, alerts, purchases] = await Promise.all([
             this.admin.getComponents(),
             this.admin.getLots(),
@@ -435,12 +294,14 @@ export class AdminPageComponent implements OnInit {
             this.admin.getStockAlerts(),
             this.admin.listPurchases()
           ]);
-          this.components.set(comps);
-          this.lots.set(lots);
-          this.movements.set(moves);
-          this.reservations.set(resv);
-          this.alerts.set(alerts);
-          this.purchases.set(purchases);
+          commit(() => {
+            this.components.set(comps);
+            this.lots.set(lots);
+            this.movements.set(moves);
+            this.reservations.set(resv);
+            this.alerts.set(alerts);
+            this.purchases.set(purchases);
+          });
           break;
         }
         case 'proveedores': {
@@ -448,8 +309,10 @@ export class AdminPageComponent implements OnInit {
             this.admin.getVendors(),
             this.admin.getComponents()
           ]);
-          this.vendors.set(vendors);
-          this.components.set(comps);
+          commit(() => {
+            this.vendors.set(vendors);
+            this.components.set(comps);
+          });
           break;
         }
         case 'compras': {
@@ -458,38 +321,50 @@ export class AdminPageComponent implements OnInit {
             this.admin.getVendors(),
             this.admin.getComponents()
           ]);
-          this.purchases.set(purchases);
-          this.vendors.set(vendors);
-          this.components.set(comps);
+          commit(() => {
+            this.purchases.set(purchases);
+            this.vendors.set(vendors);
+            this.components.set(comps);
+          });
           break;
         }
-        case 'entregas':
-          this.deliveries.set(await this.admin.listDeliveries());
+        case 'entregas': {
+          const deliveries = await this.admin.listDeliveries();
+          commit(() => this.deliveries.set(deliveries));
           break;
-        case 'facturas':
-          this.invoices.set(await this.admin.listInvoices());
+        }
+        case 'facturas': {
+          const invoices = await this.admin.listInvoices();
+          commit(() => this.invoices.set(invoices));
           break;
-        case 'configuracion':
-          this.businessSettingsDraft = await this.admin.getBusinessSettings();
+        }
+        case 'configuracion': {
+          const settings = await this.admin.getBusinessSettings();
+          commit(() => { this.businessSettingsDraft = settings; });
           break;
+        }
         case 'usuarios': {
           const [users, roles] = await Promise.all([
             this.admin.listUsers(),
             this.admin.listRoles()
           ]);
-          this.users.set(users);
-          this.rolesCatalog.set(roles);
+          commit(() => {
+            this.users.set(users);
+            this.rolesCatalog.set(roles);
+          });
           break;
         }
-        case 'ciudades':
-          this.destinations.set(await this.customer.getDestinations());
+        case 'ciudades': {
+          const destinations = await this.customer.getDestinations();
+          commit(() => this.destinations.set(destinations));
           break;
+        }
       }
+      commit(() => this.moduleReady.set(true));
     } catch (error) {
-      this.feedbackError.set(true);
-      this.feedback.set(error instanceof Error ? error.message : 'Error al cargar el módulo.');
+      commit(() => this.moduleError.set(error instanceof Error ? error.message : 'Error al cargar el módulo.'));
     } finally {
-      this.loading.set(false);
+      commit(() => this.loading.set(false));
     }
   }
 }
